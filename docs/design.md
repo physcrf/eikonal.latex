@@ -1,6 +1,6 @@
 # eikonal.latex — 基本框架
 
-> 状态：design；实现前先定契约。
+> 状态：design + implementation（第一版已实现；见 §15）。
 > 目标包：`latex`；ASDF 系统：`eikonal.latex`。
 
 ## 0. 一句话
@@ -706,7 +706,12 @@ thebibliography / \bibitem{key}
 ebib 不依赖 latex；它只调用注册的 backend。`eikonal.latex` 也不依赖 ebib UI；
 从 LaTeX 缓冲区打开/选择条目由 ebib UI 或 latex 命令显式调用。
 
-### 14.4 直接导出 `.bbl`（已确认）
+### 14.4 直接导出 `.bbl`（已实现）
+
+> 实现状态：已接 `eikonal.ebib` 核心。`write-latex-bbl` 默认从 ebib 条目生成
+> classic `thebibliography`；`plain` / `unsrt` numeric 已支持，缺失 .bib / key
+> 会 signal `latex-bibliography-error`，不会写空 `.bbl`。覆盖入口仍是
+> `register-latex-bbl-writer`。见 §15.4。
 
 **导出 `.eik` 为 LaTeX 时，同时生成 `<jobname>.bbl`；不运行 `bibtex` / `biber`。**
 
@@ -738,3 +743,132 @@ ebib 不依赖 latex；它只调用注册的 backend。`eikonal.latex` 也不依
 - 不解析 `.bst`；
 - 不把完整 `.bib` 内容嵌进 `.eik`；
 - 不实现 biblatex 的 `.bbl`（第一版）。
+
+## 15. 第一版实现记录（2026-10）
+
+### 15.1 已实现
+
+```text
+eikonal.latex/
+  eikonal.latex.asd
+  packages.lisp
+  tex-ast.lisp
+  latex-profile.lisp
+  latex-physics.lisp
+  tex-scanner.lisp
+  tex-reader.lisp
+  tex-writer.lisp
+  latex-bibliography.lisp
+  eik-bridge.lisp
+  render.lisp
+  mode.lisp
+  commands.lisp
+  eikonal-package.sexp
+  tests/check-latex.lisp
+  tests/fixtures/*.tex
+```
+
+- **无损往返**：`parse-tex-source` 切出 preamble/body/tail；每个 `tex-block`
+  保存精确源片段；`tex-document->source` 只做拼接。18 个 fixture 全部
+  `source -> AST -> source` 逐字节一致（CRLF 归一为 LF）。
+- **顶层块**：章节、段落（空行分界）、环境、行间数学、verbatim、注释、raw
+  空白。未知环境按 opaque 保留，未知命令/宏包不丢弃。
+- **扫描器**：文本、空白、换行、控制序列、控制符号、括号、可选参数括号、数学
+  shift、注释、`&`、`\\`、`\verb`/`\lstinline`/`\mintinline`、`\begin`/`\end`。
+- **preamble context**：documentclass（含 options）、usepackage/RequirePackage
+  （含 options、逗号列表）、`\bibliography`/`\addbibresource`、`% eikonal:`
+  指令；按“类 → 包 → 指令”的顺序合并能力表。
+- **profile 表**：article/book/report、amsmath/mathtools、amssymb、graphicx、
+  hyperref、listings、minted、verbatim、comment、tikz、pgfplots、algorithm2e、
+  booktabs、longtable、tabularx、biblatex、natbib、siunitx 等。未知环境默认
+  opaque。
+- **physics.sty**：见 §15.3。
+- **`.eik`**：`tex-source->eik-page` 支持 `:blocks`（默认，每块一个
+  `tex-block`，preamble/tail 也是块）和 `:document`（一个
+  `latex-document` 容器，供预览绘制）。`write-eik-file` 写
+  `;;; eikonal-version: 1`、`(asdf:load-system "eikonal.latex")` 和页面形式。
+- **模式/命令**：`latex-mode`（`.tex`/`.ltx`/`.latex`）、`M-x latex-import`、
+  `M-x latex-export`、`M-x latex-preview`、`M-x latex-physics-report`；运行时
+  包登记。
+- **诊断**：未闭合环境、未闭合行间数学、括号不平衡、缺 document 包装、未知
+  宏包/环境（info）、physics 命令未加载（warning）、physics 参数不足/未闭合。
+- **citation 语法**：`\cite`/`\citep`/`\citet`/`\nocite`/biblatex 命令的
+  key、可选参数和 raw；`:latex` citation backend 注册到 ebib。
+- **`.bbl`**：`eikonal.ebib` 加载资源（相对 `.tex` 目录），按 `plain`/`unsrt`
+  选条目，生成 classic `thebibliography`；`\nocite{*}`、缺 key、缺 `.bib`、
+  biblatex 源都有明确处理。
+
+### 15.2 与设计的差异
+
+1. **`.eik` 页面含 preamble/tail 块**。§5.1 只画了正文块；若不加这两个块，
+   `.eik -> .tex` 会丢导言区和 tail。实现把它们也做成 `tex-block`
+   (`:kind :preamble` / `:kind :raw`)，导出仍是纯拼接。
+2. **新增 `latex-document` 容器**。逐块对象在缓冲区里会排成一行；预览需要
+   纵向堆叠，所以提供 `:document` 页面形状。默认 `.eik` 仍是逐块。
+3. **临时依赖 `eikonal.base`**。公共 API 还没有 `.eik` 读写入口；实现直接使用
+   `base:document`、`base:document-form`、`base:load-document`。等 §9 的三个
+   API 入口补齐后移除。
+4. **画布是预览**。`tex-block` 的 `inline-object` 只画只读文本；块内字符不可
+   编辑，导出永远用 raw。
+5. **`.bbl` 是直接生成，不是 BibTeX 运行**。条目来自 ebib，`plain`/`unsrt`
+   输出 numeric；不支持 `.bst`、`alpha` 标签和 biblatex 的版本相关 `.bbl`。
+6. **分块不追求完整 TeX 语义**。段落边界依赖空行与顶层环境/章节；在 group
+   内或跨环境的极端排版不保证与 TeX 的段落规则一致，但源永远不丢。
+7. **清单声明 ebib 依赖**。`eikonal.latex` 的 ASDF 与包清单都要求
+   `eikonal.ebib`；`.bbl` 的默认后端直接使用它。
+
+### 15.3 physics.sty 支持
+
+`physics` 不是每个宏包一个插件的做法，而是“profile 表 + 一个专用参数读取器”：
+
+- 表：`*physics-commands*`，命令名保留大小写（`\Tr`/`\tr`、`\Bqty`/`\bqty`
+  不合并），每项带 `:kind`、参数个数、可选参数、`\big`/`\left` 等尺寸前缀、
+  display 模板；
+- 读：`physics-read-call` 识别
+  - 花括号参数：`\bra{a}`、`\dv{f}{x}`、`\mel{A}{n}{m}`；
+  - 定界符参数：`\qty(...)`、`\qty[...]`、`\qty\{...\}`、`\abs|x|`、
+    `\norm\|x\|`、`\qty\langle...\rangle`，支持嵌套同形括号与注释；
+  - 可选参数：`\dv[2]{f}{x}`、`\pdv[2]{f}{x}`；
+  - 星号与尺寸前缀：`\qty*`、`\qty\Big(...)`、`\qty\left(...\right)`；
+- 预览：`physics-call->display` 生成
+  `\dv[2]{f}{x} → d²f/dx²`、`\braket{a}{b} → ⟨a|b⟩`、
+  `\pdv{f}{x}{y} → ∂²f/∂x∂y`、`\ev{A}{n} → ⟨n|A|n⟩`；
+  `physics-preview-string` 递归展开嵌套调用；
+- 诊断：未闭合定界符、参数不足、physics 未加载；
+- 导出：**永远 raw**，预览不参与写盘。
+
+测试覆盖 30+ 个 physics 调用、大小写、嵌套定界符、可选参数、malformed 输入。
+
+### 15.4 参考文献与 `.bbl` 支持
+
+`latex-bibliography.lisp` 把 LaTeX 侧的 citation 语法和 ebib 的条目数据接起来：
+
+- 资源：`\bibliography{refs,extra}` 自动补 `.bib`；`\addbibresource` 保留
+  原后缀；相对路径按 `.tex` 所在目录解析；
+- 风格：`\bibliographystyle{plain}` 按 author/year 排序，
+  `\bibliographystyle{unsrt}` 按正文引用顺序；`alpha`/`abbrv`/其他样式退回
+  numeric 并给 warning；
+- `\nocite{*}` 包含数据库全部条目；`\nocite{key}` 包含指定条目；
+- 未解析 key：`latex-bibliography-error` 带 `:keys`，不生成占位条目；
+- 缺 `.bib`：`latex-bibliography-error` 带 `:resources`；
+- biblatex 源（`\addbibresource` / `\printbibliography`）：明确诊断，不伪造
+  版本相关的 `.bbl`；
+- 输出：`\begin{thebibliography}{N}` + `\bibitem{key}`；author/title/
+  journal/volume/number/pages/publisher/year 等字段原样写入，用
+  `\newblock` 分隔；
+- 导出顺序：先写 `.tex`，再构建完整 `.bbl` 字符串；失败不留下空/半成品
+  `.bbl`。`latex-export-file` 返回 `(values TEX-PATH BBL-PATH)`，`:write-bbl nil`
+  可只导出 `.tex`；
+- ebib 集成：加载时注册 `:latex` citation backend；`latex-citation-request` /
+  `latex-citation-string` 把解析出的 citation 交给 ebib 格式化；单个 optional
+  参数按 postnote 处理，两个按 pre/post 处理；
+- 覆盖入口：`register-latex-bbl-writer` 可替换默认 ebib 后端。
+
+### 15.5 下一阶段（未做）
+
+- 给 `eikonal.api` 补 `load-eik-document` / `eik-document-elements` /
+  `write-eik-document`，移除 `eikonal.base` 临时依赖；
+- `alpha` 标签、`.bst` 解释器、biblatex `.bbl`（需要单独设计）；
+- 段落/标题的语义投影（Phase 3）；
+- 编辑后的 canonical writer（Phase 4）；
+- 可选的 continuous preview / 语法高亮。
