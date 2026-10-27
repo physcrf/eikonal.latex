@@ -45,7 +45,7 @@ process working directory."
 ;;; ---------------------------------------------------------------------------
 
 (defun latex-import-file (tex-path &optional eik-path)
-  "Import TEX-PATH to EIK-PATH and return the .eik pathname."
+  "Import TEX-PATH to EIK-PATH and return the .eikon pathname."
   (tex-file->eik-file tex-path eik-path))
 
 (defun latex-export-file (eik-path &optional tex-path &key (write-bbl t))
@@ -106,7 +106,7 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
 
 (api:define-command (com-latex-import :name "latex-import"
                                       :command-table latex-table) ()
-  "Import a .tex file into an .eik page."
+  "Import a .tex file into a .eikon page."
   (let* ((default (current-tex-default))
          (source (prompt-path "TeX 文件："
                               :default (or default
@@ -116,7 +116,7 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
     (if (null source)
         (api:display-message "取消。")
         (let* ((default-target (default-import-target source))
-               (target (prompt-path "写到 .eik："
+               (target (prompt-path "写到 .eikon："
                                     :default default-target)))
           (if (null target)
               (api:display-message "取消。")
@@ -129,7 +129,7 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
 
 (api:define-command (com-latex-export :name "latex-export"
                                       :command-table latex-table) ()
-  "Export a .eik page to a .tex file."
+  "Export a .eikon/.eik page to a .tex file."
   (let* ((default (let* ((buffer (api:current-buffer))
                          (file (and buffer (api:buffer-file buffer))))
                     (and file
@@ -138,7 +138,7 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
          (source (prompt-path "Eik 文件："
                               :default (or default
                                            (and (prompt-directory-default)
-                                                (merge-pathnames "document.eik"
+                                                (merge-pathnames "document.eikon"
                                                                  (prompt-directory-default)))))))
     (if (null source)
         (api:display-message "取消。")

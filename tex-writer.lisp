@@ -115,20 +115,21 @@ LATEX-EXPORT-ERROR naming the object."
 ;;; ---------------------------------------------------------------------------
 
 (defun default-eik-path (tex-path)
-  (make-pathname :type "eik" :defaults (pathname tex-path)))
+  "TeX 导入的默认页面后缀：`.eikon`（新格式；不再默认写旧 `.eik`）。"
+  (make-pathname :type "eikon" :defaults (pathname tex-path)))
 
 (defun default-tex-path (eik-path)
   (make-pathname :type "tex" :defaults (pathname eik-path)))
 
 (defun write-eik-file (page path &key (system "eikonal.latex"))
-  "Write PAGE as a runnable .eik file at PATH.
+  "Write PAGE as a runnable .eikon page at PATH.
 
-The file starts with the standard eikonal header, then loads this package so the
-constructor names in the page resolve, then writes the page form itself.  It is
-executable in exactly the same sense as any .eik file: only open trusted ones."
+The file starts with the standard eikonal v3 header, then loads this package so
+the constructor names in the page resolve, then writes the page form itself.
+Only open trusted documents."
   (let* ((path (merge-pathnames (pathname path) (uiop:getcwd)))
          (temporary (merge-pathnames
-                     (format nil ".~a.eik-~d-~d.tmp"
+                     (format nil ".~a.eikon-~d-~d.tmp"
                              (or (pathname-name path) "page")
                              (get-universal-time)
                              (random 1000000))
@@ -149,14 +150,14 @@ executable in exactly the same sense as any .eik file: only open trusted ones."
     path))
 
 (defun eik-page->stream (page stream &key (system "eikonal.latex"))
-  "Write PAGE to STREAM as a .eik file body (header + forms)."
+  "Write PAGE to STREAM as a `.eikon` page body (header + forms)."
   (let ((*package* (find-package '#:cl-user))
         (*print-readably* t)
         (*print-pretty* t)
         (*print-case* :downcase)
         (*print-circle* t)
         (*print-right-margin* 100))
-    (format stream ";;; eikonal-version: 1~%")
+    (format stream ";;; eikonal-version: 3~%")
     (format stream ";;; eikonal-latex: ~a~%" +latex-version+)
     (format stream ";;; 载入它会先加载 eikonal.latex，再构造一个页面。~%")
     (when system
@@ -166,7 +167,7 @@ executable in exactly the same sense as any .eik file: only open trusted ones."
   stream)
 
 (defun read-eik-file (path)
-  "Load PATH (string or pathname) as a .eik page.  Returns a BASE:DOCUMENT.
+  "Load PATH (string or pathname) as a `.eikon`/`.eik` page.  Returns a BASE:DOCUMENT.
 
 BASE:LOAD-DOCUMENT rebinds *DEFAULT-PATHNAME-DEFAULTS* to the file's directory;
 a relative pathname would then be resolved twice.  Make it absolute first."
@@ -174,7 +175,7 @@ a relative pathname would then be resolved twice.  Make it absolute first."
                                                      (uiop:getcwd))))
 
 (defun tex-file->eik-file (tex-path &optional eik-path)
-  "Import TEX-PATH into an .eik file, by default next to it with type .eik."
+  "Import TEX-PATH into a `.eikon` page, by default next to it."
   (let* ((tex-path (pathname tex-path))
          (eik-path (or eik-path (default-eik-path tex-path)))
          (document (read-tex-file tex-path))
