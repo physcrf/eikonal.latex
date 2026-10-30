@@ -1,5 +1,5 @@
 (:name "latex"
- :version "0.1.0"
+ :version "0.1.9"
  :api-version 3
  :kind :runtime
  :description "LaTeX import/export for eikonal，含 physics.sty 与 ebib .bbl"

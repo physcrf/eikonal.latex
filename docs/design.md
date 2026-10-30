@@ -63,7 +63,7 @@ eikonal.latex/
 
 ```lisp
 (:name "latex"
- :version "0.1.0"
+ :version "0.1.9"
  :api-version 3
  :kind :runtime
  :description "LaTeX import/export for eikonal"
