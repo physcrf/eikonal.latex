@@ -221,7 +221,7 @@ buffer, it opens the same document in a read-only preview window."
 ;;; Runtime registry entry so `M-x list-packages` and the package loader can see
 ;;; this checkout even before the system is loaded from disk.
 (api:define-runtime-package "latex"
-    :version "0.2.0"
+    :version "0.2.1"
     :api-version 3
     :description "LaTeX import/export，含 physics.sty 支持"
     :systems ("eikonal.latex"))
