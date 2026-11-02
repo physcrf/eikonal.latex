@@ -15,7 +15,7 @@
   :description "LaTeX import/export for eikonal (physics.sty, ebib .bbl)"
   :depends-on ("eikonal.api"
                "eikonal.clim"
-               "eikonal.base"
+               ;; eikonal.base 由 eikonal.api 带出；EC1 起不再单独声明。
                "eikonal.ebib")
   :serial t
   :components ((:file "packages")
