@@ -6,7 +6,7 @@
 ;;; rendering, diagnostics and a future canonical writer.
 (cl:in-package #:eikonal.latex)
 
-(defparameter +latex-version+ "0.2.1")
+(defparameter +latex-version+ "0.3.0")
 
 ;;; ---------------------------------------------------------------------------
 ;;; Diagnostics
