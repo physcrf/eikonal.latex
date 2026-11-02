@@ -479,16 +479,16 @@ Tail.
 (let* ((source (fixture-source "physics"))
        (page (tex-source->eik-page source :page-kind :blocks)))
   (check "blocks page has a preamble block"
-         (eq :preamble (tex-block-kind (first (eikonal.base:document-elements page)))))
+         (eq :preamble (tex-block-kind (first (eikonal.api:document-elements page)))))
   (check "blocks page exports byte-exactly"
          (string= (normalize-newlines source)
                   (eik-page->tex-source page)))
   (check "blocks page keeps one object per top-level block"
-         (> (length (eikonal.base:document-elements page)) 3)))
+         (> (length (eikonal.api:document-elements page)) 3)))
 
 (let* ((source (fixture-source "physics"))
        (page (tex-source->eik-page source :page-kind :document))
-       (elements (eikonal.base:document-elements page)))
+       (elements (eikonal.api:document-elements page)))
   (check "document page has exactly one latex-document object"
          (and (= 1 (length elements))
               (typep (first elements) 'latex-document)))
@@ -814,7 +814,7 @@ Tail.
                     (tex-document->source document)))))
 
 (check "latex-mode is registered"
-       (eq (eikonal.base:find-mode "latex-mode") latex-mode))
+       (eq (eikonal.api:find-mode "latex-mode") latex-mode))
 (let ((packages nil))
   (with-output-to-string (sink)
     (let ((*standard-output* sink))
