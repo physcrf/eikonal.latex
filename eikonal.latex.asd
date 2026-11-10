@@ -11,7 +11,7 @@
 ;;;; bibliography database; LATEX-BIBLIOGRAPHY.LISP turns its entries into .bbl.
 (defsystem "eikonal.latex"
   :license "BSD"
-  :version "0.3.0"
+  :version "0.4.0"
   :description "LaTeX import/export for eikonal (physics.sty, ebib .bbl)"
   :depends-on ("eikonal.api"
                "eikonal.clim"
