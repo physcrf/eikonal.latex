@@ -79,11 +79,11 @@ LATEX-DOCUMENT object).  The default follows docs/design.md §5.1."
       (:document
        (base:document
         ;; No cached SOURCE: the blocks already cover preamble + body + tail,
-        ;; and keeping one string per block would duplicate the file in .eik.
+        ;; and keeping one string per block would duplicate the file in .eikon.
         (make-latex-document :blocks blocks))))))
 
 (defun tex-source->eik-page (source &key (page-kind :blocks))
-  "Parse SOURCE and return a .eik page (a BASE:DOCUMENT)."
+  "Parse SOURCE and return a .eikon page (a BASE:DOCUMENT)."
   (tex-document->eik-page (parse-tex-source source) :page-kind page-kind))
 
 (defun make-latex-page (document &key (page-kind :blocks))

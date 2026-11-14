@@ -1,4 +1,4 @@
-;;; Writer: AST -> TeX, and the .eik page boundary.
+;;; Writer: AST -> TeX, and the .eikon page boundary.
 ;;;
 ;;; The AST writer is intentionally trivial.  A block's RAW is the only thing
 ;;; that goes back out; semantic slots never participate.  That is what makes
@@ -64,7 +64,7 @@ normalize anything beyond the LF normalization done by the reader."
 ;;; ---------------------------------------------------------------------------
 
 (defgeneric eik-page-elements (page)
-  (:documentation "A page or element list as a list of .eik elements."))
+  (:documentation "A page or element list as a list of .eikon elements."))
 
 (defmethod eik-page-elements ((page base:document))
   (base:document-elements page))
@@ -78,7 +78,7 @@ normalize anything beyond the LF normalization done by the reader."
          :message "这不是一个页面（也不是元素列表）："))
 
 (defgeneric eik-element->source (element &key ignore-unknown)
-  (:documentation "One .eik element as LaTeX source text."))
+  (:documentation "One .eikon element as LaTeX source text."))
 
 (defmethod eik-element->source ((element string) &key ignore-unknown)
   (declare (ignore ignore-unknown))
@@ -100,7 +100,7 @@ normalize anything beyond the LF normalization done by the reader."
              :message "页面里有无法写成 LaTeX 的元素：")))
 
 (defun eik-page->tex-source (page &key ignore-unknown)
-  "Turn a .eik page (or an element list) back into LaTeX source.
+  "Turn a .eikon page (or an element list) back into LaTeX source.
 
 Strings are written as-is, :LINE becomes a newline, and TEX-BLOCK objects write
 their RAW source.  Unless IGNORE-UNKNOWN is true, any other element signals
@@ -115,7 +115,7 @@ LATEX-EXPORT-ERROR naming the object."
 ;;; ---------------------------------------------------------------------------
 
 (defun default-eik-path (tex-path)
-  "TeX 导入的默认页面后缀：`.eikon`（新格式；不再默认写旧 `.eik`）。"
+  "TeX 导入的默认页面后缀：`.eikon`（新格式；不再默认写旧 `.eikon`）。"
   (make-pathname :type "eikon" :defaults (pathname tex-path)))
 
 (defun default-tex-path (eik-path)
@@ -167,7 +167,7 @@ Only open trusted documents."
   stream)
 
 (defun read-eik-file (path)
-  "Load PATH (string or pathname) as a `.eikon`/`.eik` page.  Returns a BASE:DOCUMENT.
+  "Load PATH (string or pathname) as a `.eikon`/`.eikon` page.  Returns a BASE:DOCUMENT.
 
 BASE:LOAD-DOCUMENT rebinds *DEFAULT-PATHNAME-DEFAULTS* to the file's directory;
 a relative pathname would then be resolved twice.  Make it absolute first."

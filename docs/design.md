@@ -6,7 +6,7 @@
 ## 0. 一句话
 
 **TeX 只做结构解析与源保持，不做 TeX 引擎；第一版先保证
-`.tex → .eik → .tex` 的无损往返，再把已知结构投影成 eik 的语义节点。**
+`.tex → .eikon → .tex` 的无损往返，再把已知结构投影成 eik 的语义节点。**
 
 这是刻意的取舍：TeX 的宏、展开、字体、页布局不可在编辑器里重新实现；如果第一版就追求
 “完全语义化”，往返必然丢源。先把源保住，语义层可以逐步替换。
@@ -19,8 +19,8 @@
 - 识别 `\documentclass`、preamble、`\begin{document}`/`\end{document}`；
 - 按顶层块切分：段落、章节命令、环境、行间数学、verbatim、注释；
 - 未知命令/环境不报错，原样保留；
-- 写出 `.eik`（可运行的页面形式）；
-- 从 `.eik` 还原 `.tex`；
+- 写出 `.eikon`（可运行的页面形式）；
+- 从 `.eikon` 还原 `.tex`；
 - 提供导入/导出函数、命令和 `latex-mode`；
 - 对未修改的块保证逐字节往返（换行统一为 LF）。
 
@@ -31,7 +31,7 @@
 - 不做索引、字体、页面布局；
 - 不生成 PDF，不调用 `pdflatex`；
 - 第一版不把数学公式排版成 eik 的 math object，先保留源；
-- 不尝试在 `.eik` 里做 TeX 的可视化编辑器；第一版是“可读的块容器”。
+- 不尝试在 `.eikon` 里做 TeX 的可视化编辑器；第一版是“可读的块容器”。
 
 ## 2. 命名与目录
 
@@ -93,15 +93,15 @@ tex-reader
   │    └─ diagnostics
   ▼
 eik-bridge
-  │  .eik 页面：tex-block 对象 + :line
+  │  .eikon 页面：tex-block 对象 + :line
   ▼
-.eik 文件
+.eikon 文件
 ```
 
 ### 3.2 导出
 
 ```text
-.eik 文件
+.eikon 文件
   │  eik 页面（load-document 或等价 API）
   ▼
 eik-bridge
@@ -161,11 +161,11 @@ AST 独立于 eikonal 编辑器，可在没有 GUI 的情况下测试。
 
 导入遇到不平衡括号/未闭合环境时：仍然生成可导出的块，同时记录诊断；不直接丢文件。
 
-## 5. `.eik` 里的表示
+## 5. `.eikon` 里的表示
 
 ### 5.1 第一版：一个块一个 `tex-block` 对象
 
-`.eik` 页面元素只有字符串、`:line`、对象。第一版把每个顶层块写成一个
+`.eikon` 页面元素只有字符串、`:line`、对象。第一版把每个顶层块写成一个
 `tex-block` 对象：
 
 ```lisp
@@ -191,18 +191,18 @@ AST 独立于 eikonal 编辑器，可在没有 GUI 的情况下测试。
 ```
 
 - `make-load-form` 给 `tex-block` 生成 `(eikonal.latex:make-tex-block ...)`；
-- `.eik` 文件开头先 `(asdf:load-system "eikonal.latex")`，因为 `.eik` 的读取就是
+- `.eikon` 文件开头先 `(asdf:load-system "eikonal.latex")`，因为 `.eikon` 的读取就是
   逐个 `eval` 形式；
 - 第一版块是**原子**的：编辑器里不直接编辑块内字符，块的 `raw` 不会被意外改掉；
 - 导出时 `tex-block-raw` 直接写出，所以未编辑内容逐字节一致。
 
 ### 5.2 为什么不是一上来就用原生 text-run
 
-原生 text-run 会让 `.eik` 更好编辑，但会立刻遇到这些问题：
+原生 text-run 会让 `.eikon` 更好编辑，但会立刻遇到这些问题：
 
 - 文本里的 TeX 特殊字符（`% _ { } \`）要编码/解码；
 - 行内命令 `\textbf{...}` 要拆成对象还是文本；
-- `.eik` 的注解只写 `:PRESENTATION`，普通样式注解不落盘；
+- `.eikon` 的注解只写 `:PRESENTATION`，普通样式注解不落盘；
 - 用户改了文本后，原始 `raw` 失效，必须用 canonical writer 重新生成，往返不再无损。
 
 所以第一版先做**块容器**，把“无损往返”做对；第二版再把 paragraph/heading 等已知块
@@ -409,7 +409,7 @@ preamble + body + tail
 
 第一版不做 canonical 重排；块之间保留原块里的换行，块外只补必要的空行。
 
-### 7.2 `.eik` → TeX
+### 7.2 `.eikon` → TeX
 
 遍历页面元素：
 
@@ -439,16 +439,16 @@ eik-file->tex-file         ; 路径 -> 路径
 
 ```text
 M-x latex-import
-  读 .tex，默认写到同名 .eik；C-u 时问输出路径。
+  读 .tex，默认写到同名 .eikon；C-u 时问输出路径。
 
 M-x latex-export
-  读 .eik，默认写到同名 .tex；C-u 时问输出路径。
+  读 .eikon，默认写到同名 .tex；C-u 时问输出路径。
 
 M-x latex-import-buffer
-  把当前 .tex 缓冲区导入成新的 .eik 缓冲区。
+  把当前 .tex 缓冲区导入成新的 .eikon 缓冲区。
 
 M-x latex-export-buffer
-  把当前 .eik 缓冲区导出成新的 .tex 缓冲区。
+  把当前 .eikon 缓冲区导出成新的 .tex 缓冲区。
 ```
 
 第一版只要求前两个；buffer 版本是后续便利命令。
@@ -465,7 +465,7 @@ M-x latex-export-buffer
 ## 9. 与 eikonal 的 API 边界
 
 当前 `eikonal.api` 导出了 document 构造器、renderer 协议和命令/模式宏，但**没有**
-`.eik` 页面读写入口。`eikonal.base` 有：
+`.eikon` 页面读写入口。`eikonal.base` 有：
 
 ```lisp
 load-document
@@ -511,8 +511,8 @@ tests/fixtures/unbalanced.tex    ; 诊断用例
 - preamble 和 `\end{document}` 之后的内容保持原样；
 - 未知命令/环境原样保留；
 - 不平衡括号/未闭合环境产生诊断，但仍能导出；
-- `.eik` 里没有无法 `make-load-form` 的对象；
-- `.eik` 文件能按 eikonal 页面加载（需要包已加载）；
+- `.eikon` 里没有无法 `make-load-form` 的对象；
+- `.eikon` 文件能按 eikonal 页面加载（需要包已加载）；
 - 导出遇到未知页面对象时明确报错。
 
 ### 10.3 测试入口
@@ -527,14 +527,14 @@ sbcl --non-interactive --load tests/check-latex.lisp
 
 ### Phase 0：本设计
 
-- 定 AST、`.eik` 表示、往返契约、API 边界。
+- 定 AST、`.eikon` 表示、往返契约、API 边界。
 
 ### Phase 1：无损往返（第一版）
 
 - scanner + 顶层块 reader；
 - `tex-block` 对象 + `make-load-form`；
 - `tex-source->eik-page` / `eik-page->tex-source`；
-- `.eik` 写入文件；
+- `.eikon` 写入文件；
 - fixtures 的精确往返；
 - 不做 GUI 编辑、不做语义渲染。
 
@@ -562,8 +562,8 @@ sbcl --non-interactive --load tests/check-latex.lisp
 ## 12. 需要确认的决策
 
 1. **第一版是否坚持 lossless-first？** 推荐是；否则往返不可靠。
-2. **`.eik` 是否接受“块对象容器”而不是原生 text-run？** 推荐是，语义层后续替换。
-3. **是否先给 `eikonal.api` 补 `.eik` 读写入口？** 推荐是；否则包要临时依赖 `eikonal.base`。
+2. **`.eikon` 是否接受“块对象容器”而不是原生 text-run？** 推荐是，语义层后续替换。
+3. **是否先给 `eikonal.api` 补 `.eikon` 读写入口？** 推荐是；否则包要临时依赖 `eikonal.base`。
 4. **数学第一版是否保留 raw？** 推荐是；避免把 TeX 数学解析成 eikonal.math 的负担。
 5. **`\input` / `\include` 第一版是否展开？** 推荐不展开，保留 raw；后续作为可选 resolver。
 
@@ -673,7 +673,7 @@ LaTeX 包只负责 **LaTeX 侧语法**，文献数据库由 `eikonal.ebib` 负�
 thebibliography / \bibitem{key}
 ```
 
-在 `.eik` 中变成 latex 侧对象：
+在 `.eikon` 中变成 latex 侧对象：
 
 ```lisp
 (latex:make-latex-citation
@@ -689,7 +689,7 @@ thebibliography / \bibitem{key}
 ```
 
 - 对象归 `eikonal.latex`，因为 `\cite` 是 LaTeX 语法；
-- `.eik` 只存 key/命令/raw，不复制完整文献条目；
+- `.eikon` 只存 key/命令/raw，不复制完整文献条目；
 - 有 ebib 数据库时，渲染层可以显示 `Author Year`；没有时显示 key；
 - 找不到 key → `:missing-citation-key` 诊断，不丢 raw；
 - 导出时未编辑 citation 写 raw，编辑过的用 canonical backend。
@@ -713,13 +713,13 @@ ebib 不依赖 latex；它只调用注册的 backend。`eikonal.latex` 也不依
 > 会 signal `latex-bibliography-error`，不会写空 `.bbl`。覆盖入口仍是
 > `register-latex-bbl-writer`。见 §15.4。
 
-**导出 `.eik` 为 LaTeX 时，同时生成 `<jobname>.bbl`；不运行 `bibtex` / `biber`。**
+**导出 `.eikon` 为 LaTeX 时，同时生成 `<jobname>.bbl`；不运行 `bibtex` / `biber`。**
 
 第一版的范围：
 
 - 目标格式：classic LaTeX 的 `thebibliography`，即 `\begin{thebibliography}...\end{thebibliography}`；
 - 文件路径：与 `.tex` 同目录的 `<jobname>.bbl`，不是 `<bibfile>.bbl`；
-- 数据来源：遍历 `.eik` 里的 citation，按 `\bibliography` / `\addbibresource` 的资源名从
+- 数据来源：遍历 `.eikon` 里的 citation，按 `\bibliography` / `\addbibresource` 的资源名从
   `eikonal.ebib` 取条目；
 - `\nocite{*}`：包含数据库里所有条目；`\nocite{key}`：包含指定条目；
 - 未解析到的 key：导出诊断 + 失败，不生成占位条目；
@@ -728,20 +728,20 @@ ebib 不依赖 latex；它只调用注册的 backend。`eikonal.latex` 也不依
   - `plain`：按 author/year 排序；
   - `alpha` / `abbrv` / 自定义 `.bst`：第一版不完整支持，给 warning 或退回 numeric；
 - 字段值原样写入 `.bbl`（它们是 LaTeX 片段，不做额外转义）；
-- `.eik` 不复制完整条目；导出时要求对应 `.bib` 仍可读。若 `.bib` 缺失，导出报诊断。
+- `.eikon` 不复制完整条目；导出时要求对应 `.bib` 仍可读。若 `.bib` 缺失，导出报诊断。
 
 明确不在第一版：
 
 - biblatex 内部 `.bbl` 格式（版本相关，单独设计；第一版对 biblatex 源给诊断）；
 - `.bst` 解释器；
 - `alpha` 标签、复杂样式；
-- 把完整 `.bib` 快照嵌进 `.eik`。
+- 把完整 `.bib` 快照嵌进 `.eikon`。
 
 ### 14.5 不做的部分
 
 - 不运行 `bibtex` / `biber`；
 - 不解析 `.bst`；
-- 不把完整 `.bib` 内容嵌进 `.eik`；
+- 不把完整 `.bib` 内容嵌进 `.eikon`；
 - 不实现 biblatex 的 `.bbl`（第一版）。
 
 ## 15. 第一版实现记录（2026-10）
@@ -783,7 +783,7 @@ eikonal.latex/
   booktabs、longtable、tabularx、biblatex、natbib、siunitx 等。未知环境默认
   opaque。
 - **physics.sty**：见 §15.3。
-- **`.eik`**：`tex-source->eik-page` 支持 `:blocks`（默认，每块一个
+- **`.eikon`**：`tex-source->eik-page` 支持 `:blocks`（默认，每块一个
   `tex-block`，preamble/tail 也是块）和 `:document`（一个
   `latex-document` 容器，供预览绘制）。`write-eik-file` 写
   `;;; eikonal-version: 1`、`(asdf:load-system "eikonal.latex")` 和页面形式。
@@ -800,12 +800,12 @@ eikonal.latex/
 
 ### 15.2 与设计的差异
 
-1. **`.eik` 页面含 preamble/tail 块**。§5.1 只画了正文块；若不加这两个块，
-   `.eik -> .tex` 会丢导言区和 tail。实现把它们也做成 `tex-block`
+1. **`.eikon` 页面含 preamble/tail 块**。§5.1 只画了正文块；若不加这两个块，
+   `.eikon -> .tex` 会丢导言区和 tail。实现把它们也做成 `tex-block`
    (`:kind :preamble` / `:kind :raw`)，导出仍是纯拼接。
 2. **新增 `latex-document` 容器**。逐块对象在缓冲区里会排成一行；预览需要
-   纵向堆叠，所以提供 `:document` 页面形状。默认 `.eik` 仍是逐块。
-3. **临时依赖 `eikonal.base`**。公共 API 还没有 `.eik` 读写入口；实现直接使用
+   纵向堆叠，所以提供 `:document` 页面形状。默认 `.eikon` 仍是逐块。
+3. **临时依赖 `eikonal.base`**。公共 API 还没有 `.eikon` 读写入口；实现直接使用
    `base:document`、`base:document-form`、`base:load-document`。等 §9 的三个
    API 入口补齐后移除。
 4. **画布是预览**。`tex-block` 的 `inline-object` 只画只读文本；块内字符不可

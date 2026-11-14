@@ -3,7 +3,7 @@
 ;;;   sbcl --non-interactive --load tests/check-latex.lisp
 ;;;
 ;;; The suite is deliberately headless: it checks the scanner, reader, writer,
-;;; .eik page round-trip and physics.sty argument reader without opening a
+;;; .eikon page round-trip and physics.sty argument reader without opening a
 ;;; window.  Drawing is smoke-checked through LATEX-BLOCK-PREVIEW-LINES.
 (cl:in-package #:cl-user)
 
@@ -473,7 +473,7 @@ Tail.
            (and (plusp width) (plusp ascent) (zerop descent)))))
 
 ;;; ---------------------------------------------------------------------------
-;;; 8. .eik pages
+;;; 8. .eikon pages
 ;;; ---------------------------------------------------------------------------
 
 (let* ((source (fixture-source "physics"))
@@ -519,21 +519,21 @@ Tail.
   (dolist (name '("simple" "physics" "verbatim"))
     (let* ((source (fixture-source name))
            (page (tex-source->eik-page source :page-kind :blocks))
-           (path (merge-pathnames (format nil "~a.eik" name) directory)))
+           (path (merge-pathnames (format nil "~a.eikon" name) directory)))
       (write-eik-file page path)
-      (check (format nil "~a: .eik file exists" name) (probe-file path))
+      (check (format nil "~a: .eikon file exists" name) (probe-file path))
       (let ((text (uiop:read-file-string path :external-format :utf-8)))
-        (check (format nil "~a: .eik header loads eikonal.latex" name)
+        (check (format nil "~a: .eikon header loads eikonal.latex" name)
                (search "(asdf:load-system \"eikonal.latex\")" text))
-        (check (format nil "~a: .eik form uses the real constructor" name)
+        (check (format nil "~a: .eikon form uses the real constructor" name)
                (search "eikonal.latex:make-tex-block" text)))
       (let ((read (read-eik-file (namestring path))))
-        (check (format nil "~a: .eik load (string path) -> export is byte-exact" name)
+        (check (format nil "~a: .eikon load (string path) -> export is byte-exact" name)
                (string= (normalize-newlines source)
                         (eik-page->tex-source read))))
       (ignore-errors (delete-file path))))
   (let* ((source (fixture-source "sections"))
-         (eik-path (merge-pathnames "sections-file.eik" directory))
+         (eik-path (merge-pathnames "sections-file.eikon" directory))
          (tex-path (merge-pathnames "sections-file.tex" directory)))
     (tex-file->eik-file (fixture-path "sections") eik-path)
     (eik-file->tex-file eik-path tex-path)
@@ -556,7 +556,7 @@ Tail.
 \\cite{knuth1984}
 \\end{document}
 ")
-         (eik-path (merge-pathnames "cite.eik" directory))
+         (eik-path (merge-pathnames "cite.eikon" directory))
          (tex-path (merge-pathnames "cite.tex" directory))
          (bbl-path (make-pathname :type "bbl" :defaults tex-path)))
     (write-eik-file (tex-source->eik-page source) eik-path)
@@ -573,9 +573,9 @@ Tail.
     (dolist (path (list eik-path tex-path bbl-path))
       (ignore-errors (delete-file path))))
 
-  ;; End-to-end: .tex + .bib -> .eik -> .tex + .bbl.
+  ;; End-to-end: .tex + .bib -> .eikon -> .tex + .bbl.
   (let* ((source (fixture-source "bibliography"))
-         (eik-path (merge-pathnames "bibliography.eik" directory))
+         (eik-path (merge-pathnames "bibliography.eikon" directory))
          (tex-path (merge-pathnames "bibliography.tex" directory))
          (bbl-path (make-pathname :type "bbl" :defaults tex-path))
          (bib-path (merge-pathnames "refs.bib" directory)))
@@ -605,10 +605,10 @@ Tail.
 
   (let* ((source (fixture-source "simple"))
          (page (tex-source->eik-page source :page-kind :document))
-         (path (merge-pathnames "document.eik" directory)))
+         (path (merge-pathnames "document.eikon" directory)))
     (write-eik-file page path)
     (let ((read (read-eik-file path)))
-      (check "latex-document object survives .eik load"
+      (check "latex-document object survives .eikon load"
              (string= (normalize-newlines source)
                       (eik-page->tex-source read))))
     (ignore-errors (delete-file path))))

@@ -11,8 +11,8 @@ Shape:
 
 - package name: `latex`
 - ASDF system: `eikonal.latex`
-- import: `.tex` → `.eik`
-- export: `.eik` → `.tex`
+- import: `.tex` → `.eikon`
+- export: `.eikon` → `.tex`
 - lossless-first: unknown TeX is preserved verbatim, not guessed
 - no TeX engine, macro expansion, or PDF preview
 - citations and bibliography keys are parsed as LaTeX syntax; `.bbl` is generated
@@ -28,11 +28,11 @@ Shape:
 ```lisp
 (asdf:load-system "eikonal.latex")
 
-;; .tex -> .eik
+;; .tex -> .eikon
 (eikonal.latex:tex-file->eik-file "paper.tex")
 
-;; .eik -> .tex
-(eikonal.latex:eik-file->tex-file "paper.eik")
+;; .eikon -> .tex
+(eikonal.latex:eik-file->tex-file "paper.eikon")
 
 ;; Strings, without touching the disk:
 (let* ((document (eikonal.latex:parse-tex-source source))
@@ -98,7 +98,7 @@ the editor preview.  Import/export never uses the preview text.
 `M-x latex-physics-report` lists the physics commands used in the current buffer.
 Case-sensitive commands such as `\Tr`/`\tr` and `\Bqty`/`\bqty` remain distinct.
 
-### .eik representation
+### .eikon representation
 
 `tex-source->eik-page` supports two shapes:
 
@@ -161,7 +161,7 @@ sbcl --non-interactive --load tests/check-latex.lisp
 ```
 
 The suite covers lossless round-trips for 18 fixtures, preamble context, block
-classification, diagnostics, `.eik` write/load, citation syntax and ebib
+classification, diagnostics, `.eikon` write/load, citation syntax and ebib
 formatting, `.bbl` sorting/`\nocite`/missing-key handling, and 30+ physics calls.
 
 ## Known limits (deliberate)
@@ -172,7 +172,7 @@ formatting, `.bbl` sorting/`\nocite`/missing-key handling, and 30+ physics calls
   directly from ebib entries
 - biblatex's internal `.bbl` format is not implemented
 - block editing is not enabled; the first version is a readable object container
-- `eikonal.base` is an explicit temporary dependency for `.eik` page read/write
+- `eikonal.base` is an explicit temporary dependency for `.eikon` page read/write
   until the public API grows those entry points (design §9).
 
 ## Files
@@ -185,7 +185,7 @@ latex-profile.lisp    preamble context and package capability table
 latex-physics.lisp    physics.sty commands, argument reader, preview
 tex-scanner.lisp      character tokenizer
 tex-reader.lisp       preamble/body/tail split and top-level blocks
-tex-writer.lisp       AST -> TeX and .eik page writer
+tex-writer.lisp       AST -> TeX and .eikon page writer
 latex-bibliography.lisp  ebib -> .bbl, :latex citation backend
 eik-bridge.lisp       AST <-> page, latex-document container
 render.lisp           tex-block / latex-document inline objects

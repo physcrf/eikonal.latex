@@ -6,7 +6,7 @@
 ;;;   1. TEX-*     — source slices and the block/diagnostic model (no editor);
 ;;;   2. LATEX-*   — preamble context + the data-driven package profile table;
 ;;;   3. PHYSICS-* — the physics.sty call table, argument reader and preview;
-;;;   4. page/UI   — .eik bridge, drawing, latex-mode and commands.
+;;;   4. page/UI   — .eikon bridge, drawing, latex-mode and commands.
 (defpackage #:eikonal.latex
   (:use #:common-lisp)
   (:local-nicknames
@@ -132,7 +132,7 @@
    #:normalize-newlines
 
    ;; ------------------------------------------------------------------
-   ;; Writer / .eik bridge
+   ;; Writer / .eikon bridge
    ;; ------------------------------------------------------------------
    #:tex-document->source
    #:tex-block->source

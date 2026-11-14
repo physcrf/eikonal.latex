@@ -141,7 +141,7 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
   (let ((children (tex-block-children block))
         ;; Diagnostics are derived from the source and recomputed on import; they
         ;; hold structs and would make the page form non-serializable.  Keep only
-        ;; plain metadata in the .eik form.
+        ;; plain metadata in the .eikon form.
         (meta (loop for (key value) on (tex-block-meta block) by #'cddr
                     unless (eq key :diagnostics)
                       append (list key value))))

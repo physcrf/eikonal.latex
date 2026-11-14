@@ -6,7 +6,7 @@
 ;;;;   * eik side:  turns top-level blocks into objects that can live in a page.
 ;;;;
 ;;;; EIKONAL.BASE is an explicit temporary dependency: the public API does not
-;;;; expose the .eik page reader/writer yet (see docs/design.md §9).  Everything
+;;;; expose the .eikon page reader/writer yet (see docs/design.md §9).  Everything
 ;;;; editor-facing still goes through EIKONAL.API.  EIKONAL.EBIB owns the
 ;;;; bibliography database; LATEX-BIBLIOGRAPHY.LISP turns its entries into .bbl.
 (defsystem "eikonal.latex"
