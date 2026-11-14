@@ -1,6 +1,6 @@
 # eikonal.latex
 
-LaTeX ↔ eik package for [eikonal](../eikonal/).
+LaTeX ↔ `.eikon` page package for [eikonal](../eikonal/).
 
 Status: **implemented (first version)** — lossless import/export, top-level block
 objects, a preamble capability table, `physics.sty` command support, `.bbl`

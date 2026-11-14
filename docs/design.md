@@ -44,7 +44,7 @@ eikonal.latex/
   tex-scanner.lisp      ; 字符级 token
   tex-reader.lisp       ; token → AST
   tex-writer.lisp       ; AST → TeX
-  eik-bridge.lisp       ; AST ↔ eik 页面/节点
+  eik-bridge.lisp       ; AST ↔ `.eikon` 页面/节点
   render.lisp           ; tex-block 在编辑器里的绘制
   mode.lisp             ; latex-mode
   commands.lisp         ; M-x latex-import / latex-export
@@ -102,7 +102,7 @@ eik-bridge
 
 ```text
 .eikon 文件
-  │  eik 页面（load-document 或等价 API）
+  │  `.eikon` 页面（load-document 或等价 API）
   ▼
 eik-bridge
   │  遍历页面元素：
@@ -429,8 +429,8 @@ preamble + body + tail
 ### 8.1 函数
 
 ```lisp
-tex-source->eik-page       ; string -> eik 页面（或 simple-document）
-eik-page->tex-source       ; eik 页面 -> string
+tex-source->eik-page       ; string -> `.eikon` 页面（或 simple-document）
+eik-page->tex-source       ; `.eikon` 页面 -> string
 tex-file->eik-file         ; 路径 -> 路径
 eik-file->tex-file         ; 路径 -> 路径
 ```
