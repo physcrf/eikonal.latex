@@ -167,7 +167,7 @@ Only open trusted documents."
   stream)
 
 (defun read-eik-file (path)
-  "Load PATH (string or pathname) as a `.eikon`/`.eikon` page.  Returns a BASE:DOCUMENT.
+  "Load PATH (string or pathname) as a `.eikon` page.  Returns a BASE:DOCUMENT.
 
 BASE:LOAD-DOCUMENT rebinds *DEFAULT-PATHNAME-DEFAULTS* to the file's directory;
 a relative pathname would then be resolved twice.  Make it absolute first."

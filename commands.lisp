@@ -129,7 +129,7 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
 
 (api:define-command (com-latex-export :name "latex-export"
                                       :command-table latex-table) ()
-  "Export a .eikon page (legacy .eik paths are still accepted) to a .tex file."
+  "Export a `.eikon` page to a `.tex` file."
   (let* ((default (let* ((buffer (api:current-buffer))
                          (file (and buffer (api:buffer-file buffer))))
                     (and file
