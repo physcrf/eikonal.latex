@@ -109,7 +109,7 @@ Case-sensitive commands such as `\Tr`/`\tr` and `\Bqty`/`\bqty` remain distinct.
 Both export to the same source.  `write-eik-file` writes a runnable page:
 
 ```lisp
-;;; eikonal-version: 1
+;;; eikonal-version: 3
 (asdf:load-system "eikonal.latex")
 (eikonal.base:document
  (eikonal.latex:make-tex-block :kind :section :raw "…" …))
@@ -150,7 +150,8 @@ The package also registers ebib's `:latex` citation backend:
 
 - `latex-mode` for `.tex` / `.ltx` / `.latex`
 - `M-x latex-import` / `latex-export` (export writes `.tex` and `.bbl`)
-- `C-c C-e` export, `C-c C-i` import, `C-c C-p` preview, `C-c C-f` physics report
+- `C-c C-c C-e` export, `C-c C-c C-i` import, `C-c C-c C-p` preview,
+  `C-c C-c C-f` physics report
 - `M-x latex-preview` opens a read-only stacked preview
 - package manifest: `eikonal-package.sexp`
 
