@@ -464,11 +464,11 @@ Tail.
                        (tex-document-body document)))
        (object (make-latex-document :blocks (tex-document-body document))))
   (multiple-value-bind (width ascent descent)
-      (eikonal.api:inline-object-metrics object nil)
+      (eikonal.editor.api:inline-object-metrics object nil)
     (check "latex-document reports preview metrics without a stream"
            (and (plusp width) (plusp ascent) (zerop descent))))
   (multiple-value-bind (width ascent descent)
-      (eikonal.api:inline-object-metrics block nil)
+      (eikonal.editor.api:inline-object-metrics block nil)
     (check "tex-block reports preview metrics without a stream"
            (and (plusp width) (plusp ascent) (zerop descent)))))
 
@@ -479,16 +479,16 @@ Tail.
 (let* ((source (fixture-source "physics"))
        (page (tex-source->eik-page source :page-kind :blocks)))
   (check "blocks page has a preamble block"
-         (eq :preamble (tex-block-kind (first (eikonal.api:document-elements page)))))
+         (eq :preamble (tex-block-kind (first (eikonal.editor.api:document-elements page)))))
   (check "blocks page exports byte-exactly"
          (string= (normalize-newlines source)
                   (eik-page->tex-source page)))
   (check "blocks page keeps one object per top-level block"
-         (> (length (eikonal.api:document-elements page)) 3)))
+         (> (length (eikonal.editor.api:document-elements page)) 3)))
 
 (let* ((source (fixture-source "physics"))
        (page (tex-source->eik-page source :page-kind :document))
-       (elements (eikonal.api:document-elements page)))
+       (elements (eikonal.editor.api:document-elements page)))
   (check "document page has exactly one latex-document object"
          (and (= 1 (length elements))
               (typep (first elements) 'latex-document)))
@@ -814,11 +814,11 @@ Tail.
                     (tex-document->source document)))))
 
 (check "latex-mode is registered"
-       (eq (eikonal.api:find-mode "latex-mode") latex-mode))
+       (eq (eikonal.editor.api:find-mode "latex-mode") latex-mode))
 (let ((packages nil))
   (with-output-to-string (sink)
     (let ((*standard-output* sink))
-      (setf packages (eikonal.api:list-runtime-packages))))
+      (setf packages (eikonal.editor.api:list-runtime-packages))))
   (check "latex is registered as a runtime package"
          (member "latex" packages :test #'equal)))
 

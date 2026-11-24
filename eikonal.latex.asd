@@ -14,6 +14,7 @@
   :version "0.8.0"
   :description "LaTeX import/export for eikonal (physics.sty, ebib .bbl)"
   :depends-on ("eikonal.api"
+               "eikonal.editor.api"
                "eikonal.clim"
                ;; eikonal.base 由 eikonal.api 带出；EC1 起不再单独声明。
                "eikonal.ebib")

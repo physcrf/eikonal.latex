@@ -10,7 +10,7 @@
 (defpackage #:eikonal.latex
   (:use #:common-lisp)
   (:local-nicknames
-   (#:api #:eikonal.api)
+   (#:api #:eikonal.editor.api)
    (#:base #:eikonal.base)
    (#:clim #:eikonal.clim))
   (:export
