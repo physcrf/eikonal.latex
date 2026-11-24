@@ -89,3 +89,9 @@ LATEX-DOCUMENT object).  The default follows docs/design.md §5.1."
 (defun make-latex-page (document &key (page-kind :blocks))
   "Alias kept for symmetry with other packages: AST -> page."
   (tex-document->eik-page document :page-kind page-kind))
+
+;;; `.eikon` 页面构造器登记（EF1 §3.6）。
+(eval-when (:load-toplevel :execute)
+  (eikonal.page:define-page-operator 'make-latex-document
+                                     :provider :eikonal.latex
+                                     :documentation "造一个 LaTeX 文档对象。"))

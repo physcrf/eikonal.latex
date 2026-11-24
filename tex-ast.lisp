@@ -188,3 +188,9 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
 (defun tex-document-blocks (document)
   "Alias for TEX-DOCUMENT-BODY; the design calls the list “blocks”."
   (tex-document-body document))
+
+;;; `.eikon` 页面构造器登记（EF1 §3.6）。
+(eval-when (:load-toplevel :execute)
+  (eikonal.page:define-page-operator 'make-tex-block
+                                     :provider :eikonal.latex
+                                     :documentation "造一个 TeX 块。"))

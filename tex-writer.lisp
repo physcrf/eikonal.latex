@@ -150,19 +150,22 @@ Only open trusted documents."
     path))
 
 (defun eik-page->stream (page stream &key (system "eikonal.latex"))
-  "Write PAGE to STREAM as a `.eikon` page body (header + forms)."
-  (let ((*package* (find-package '#:cl-user))
+  "Write PAGE to STREAM as a v1 `.eikon` page (header + forms).
+
+SYSTEM is accepted for old callers but no longer written as a top-level form:
+v1 pages do not execute arbitrary forms, so the header's requires list is the
+only declaration of what the page needs."
+  (declare (ignore system))
+  (let ((elements (eik-page-elements page))
+        (*package* (find-package '#:cl-user))
         (*print-readably* t)
         (*print-pretty* t)
         (*print-case* :downcase)
         (*print-circle* t)
         (*print-right-margin* 100))
-    (format stream ";;; eikonal-version: 3~%")
-    (format stream ";;; eikonal-latex: ~a~%" +latex-version+)
-    (format stream ";;; 载入它会先加载 eikonal.latex，再构造一个页面。~%")
-    (when system
-      (format stream "(asdf:load-system ~s)~%" system))
-    (write (base:document-form (eik-page-elements page)) :stream stream)
+    (eikonal.page:write-page-header stream :elements elements)
+    (format stream ";; 由 eikonal.latex ~a 导入。~%" +latex-version+)
+    (write (base:document-form elements) :stream stream)
     (terpri stream))
   stream)
 
