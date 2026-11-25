@@ -66,7 +66,7 @@ normalize anything beyond the LF normalization done by the reader."
 (defgeneric eik-page-elements (page)
   (:documentation "A page or element list as a list of .eikon elements."))
 
-(defmethod eik-page-elements ((page base:document))
+(defmethod eik-page-elements ((page eikonal.page:document))
   (base:document-elements page))
 
 (defmethod eik-page-elements ((page list))
