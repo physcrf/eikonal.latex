@@ -8,4 +8,10 @@
  :entry-system "eikonal.latex"
  :requires (("ebib" ">=0.1"))
  :provides (:modes ("latex-mode")
-            :file-types ("tex" "ltx" "latex")))
+            :file-types ("tex" "ltx" "latex"))
+ :commands (com-latex-export
+            com-latex-import
+            com-latex-import-buffer
+            com-latex-physics-report
+            com-latex-preview)
+)
