@@ -521,7 +521,7 @@ tests/fixtures/unbalanced.tex    ; 诊断用例
 sbcl --non-interactive --load tests/check-latex.lisp
 ```
 
-包独立测试；如果最终进主仓，再把 `check-latex` 接进 `dev/check-all.sh`。
+包独立测试；包已独立成仓，入口是 `make test`。
 
 ## 11. 里程碑
 
