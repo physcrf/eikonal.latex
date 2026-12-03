@@ -27,14 +27,13 @@
 (defparameter *root*
   (uiop:pathname-parent-directory-pathname *tests-directory*))
 
-(defvar *checks* 0)
-(defvar *failures* 0)
+(load (merge-pathnames "test-support.lisp"
+                            (uiop:pathname-directory-pathname *load-truename*)))
 
-(defun check (name ok &optional detail)
-  (incf *checks*)
-  (unless ok (incf *failures*))
-  (format t "~&@@@ ~:[失败~;通过~] ~a~@[  ~a~]~%"
-          ok name detail))
+;; support 在 CL-USER（core 的检查脚本都在那里）；本文件在专用包里，只能
+;; 显式引用。用 CL-USER 符号而不是再定义一份计数器。
+(import '(cl-user::check cl-user::report-audit
+          cl-user::*checks* cl-user::*failures*))
 
 (defun fixture-path (name)
   (merge-pathnames (format nil "fixtures/~a.tex" name) *tests-directory*))
