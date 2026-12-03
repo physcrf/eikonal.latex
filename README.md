@@ -1,6 +1,7 @@
 # eikonal.latex
 
-LaTeX ↔ `.eikon` page format for [eikonal](../eikonal/).
+LaTeX ↔ `.eikon` page format for [eikonal](../eikonal/). 七个可安装包之一；
+版本/API/系统见 [eikonal 包索引](../eikonal/documentation/package-index.md)。
 
 Status: **implemented (first version)** — lossless import/export, top-level block
 objects, a preamble capability table, `physics.sty` command support, `.bbl`
