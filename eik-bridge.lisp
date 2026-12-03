@@ -24,6 +24,13 @@
 (defun make-latex-document (&key blocks source)
   (make-instance 'latex-document :blocks blocks :source source))
 
+(defun latex-document (&key blocks source)
+  "MAKE-LATEX-DOCUMENT 的短别名：`.eikon` 页面与文档里写 LaTeX 文档用这个。
+
+参数与 MAKE-LATEX-DOCUMENT 完全一致；页面白名单里两个名字都登记。
+"
+  (make-latex-document :blocks blocks :source source))
+
 (defmethod print-object ((object latex-document) stream)
   (print-unreadable-object (object stream :type t)
     (format stream "~d 块 ~d 字符"
@@ -34,7 +41,7 @@
   (declare (ignore environment))
   (let ((blocks (latex-document-blocks object))
         (source (latex-document-raw-source object)))
-    `(eikonal.latex:make-latex-document
+    `(eikonal.latex:latex-document
       :blocks (list ,@(mapcar #'make-load-form blocks))
       :source ,source)))
 
@@ -90,8 +97,8 @@ LATEX-DOCUMENT object).  The default follows docs/design.md §5.1."
   "Alias kept for symmetry with other packages: AST -> page."
   (tex-document->eik-page document :page-kind page-kind))
 
-;;; `.eikon` 页面构造器登记（EF1 §3.6）。
+;;; `.eikon` 页面构造器登记（EF1 §3.6）。旧的 MAKE-LATEX-DOCUMENT 不再登记。
 (eval-when (:load-toplevel :execute)
-  (eikonal.page:define-page-operator 'make-latex-document
+  (eikonal.page:define-page-operator 'latex-document
                                      :provider :eikonal.latex
                                      :documentation "造一个 LaTeX 文档对象。"))

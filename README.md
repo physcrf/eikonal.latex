@@ -113,7 +113,7 @@ Both export to the same source.  `write-eik-file` writes a runnable page:
 ;;; eikonal-version: 3
 (asdf:load-system "eikonal.latex")
 (eikonal.base:document
- (eikonal.latex:make-tex-block :kind :section :raw "…" …))
+ (eikonal.latex:tex-block :kind :section :raw "…" …))
 ```
 
 ### Bibliography and `.bbl`

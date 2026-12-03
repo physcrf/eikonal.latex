@@ -145,7 +145,7 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
         (meta (loop for (key value) on (tex-block-meta block) by #'cddr
                     unless (eq key :diagnostics)
                       append (list key value))))
-    `(eikonal.latex:make-tex-block
+    `(eikonal.latex:tex-block
       :kind ,(tex-block-kind block)
       :raw ,(tex-block-raw block)
       :children ,(if children
@@ -189,8 +189,16 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
   "Alias for TEX-DOCUMENT-BODY; the design calls the list “blocks”."
   (tex-document-body document))
 
-;;; `.eikon` 页面构造器登记（EF1 §3.6）。
+(defun tex-block (&key (kind :raw) (raw "") children meta start end edited-p)
+  "MAKE-TEX-BLOCK 的短别名：`.eikon` 页面与文档里写 TeX 块用这个。
+
+参数与 MAKE-TEX-BLOCK 完全一致；页面白名单里两个名字都登记。
+"
+  (make-tex-block :kind kind :raw raw :children children :meta meta
+                  :start start :end end :edited-p edited-p))
+
+;;; `.eikon` 页面构造器登记（EF1 §3.6）。旧的 MAKE-TEX-BLOCK 不再登记。
 (eval-when (:load-toplevel :execute)
-  (eikonal.page:define-page-operator 'make-tex-block
+  (eikonal.page:define-page-operator 'tex-block
                                      :provider :eikonal.latex
                                      :documentation "造一个 TeX 块。"))

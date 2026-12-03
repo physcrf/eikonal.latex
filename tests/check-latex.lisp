@@ -526,7 +526,7 @@ Tail.
         (check (format nil "~a: .eikon header declares eikonal.latex" name)
                (search ";;; eikonal-requires: eikonal.latex" text))
         (check (format nil "~a: .eikon form uses the real constructor" name)
-               (search "eikonal.latex:make-tex-block" text)))
+               (search "eikonal.latex:tex-block" text)))
       (let ((read (read-eik-file (namestring path))))
         (check (format nil "~a: .eikon load (string path) -> export is byte-exact" name)
                (string= (normalize-newlines source)
@@ -841,7 +841,7 @@ Tail.
        (block (first (tex-document-body document)))
        (form (make-load-form block)))
   (check "tex-block make-load-form names the constructor"
-         (eq (first form) 'eikonal.latex:make-tex-block))
+         (eq (first form) 'eikonal.latex:tex-block))
   (check "tex-block make-load-form does not embed diagnostics"
          (null (search "DIAGNOSTIC" (prin1-to-string form)))))
 

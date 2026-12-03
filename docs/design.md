@@ -171,26 +171,27 @@ AST 独立于 eikonal 编辑器，可在没有 GUI 的情况下测试。
 ```lisp
 (asdf:load-system "eikonal.latex")
 (eikonal.base:document
-  (eikonal.latex:make-tex-block
+  (eikonal.latex:tex-block
    :kind :preamble
    :raw "\\documentclass{article}
 \\usepackage{hyperref}")
-  (eikonal.latex:make-tex-block
+  (eikonal.latex:tex-block
    :kind :section
    :level 1
    :title "Introduction"
    :raw "\\section{Introduction}")
-  (eikonal.latex:make-tex-block
+  (eikonal.latex:tex-block
    :kind :paragraph
    :raw "This is a paragraph with an unknown command \\foo{bar}.")
-  (eikonal.latex:make-tex-block
+  (eikonal.latex:tex-block
    :kind :verbatim
    :raw "\\begin{verbatim}
 ... raw text ...
 \\end{verbatim}"))
 ```
 
-- `make-load-form` 给 `tex-block` 生成 `(eikonal.latex:make-tex-block ...)`；
+- `make-load-form` 给 `tex-block` 生成 `(eikonal.latex:tex-block ...)`
+  （`make-tex-block` 的短别名；旧名只是 Lisp 构造器，页面不认）；
 - `.eikon` 文件开头先 `(asdf:load-system "eikonal.latex")`，因为 `.eikon` 的读取就是
   逐个 `eval` 形式；
 - 第一版块是**原子**的：编辑器里不直接编辑块内字符，块的 `raw` 不会被意外改掉；
