@@ -27,7 +27,8 @@
 (defun latex-document (&key blocks source)
   "MAKE-LATEX-DOCUMENT 的短别名：`.eikon` 页面与文档里写 LaTeX 文档用这个。
 
-参数与 MAKE-LATEX-DOCUMENT 完全一致；页面白名单里两个名字都登记。
+`MAKE-LATEX-DOCUMENT` 仍是 Lisp 构造器，但不再是页面操作符：旧页面写 `make-latex-document` 会得到占位，
+读入时打一次退役告警；迁移脚本见 `tools/migrate-page-dialect.py`。
 "
   (make-latex-document :blocks blocks :source source))
 

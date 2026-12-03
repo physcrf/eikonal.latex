@@ -192,7 +192,8 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
 (defun tex-block (&key (kind :raw) (raw "") children meta start end edited-p)
   "MAKE-TEX-BLOCK 的短别名：`.eikon` 页面与文档里写 TeX 块用这个。
 
-参数与 MAKE-TEX-BLOCK 完全一致；页面白名单里两个名字都登记。
+`MAKE-TEX-BLOCK` 仍是 Lisp 构造器，但不再是页面操作符：旧页面写 `make-tex-block` 会得到占位，
+读入时打一次退役告警；迁移脚本见 `tools/migrate-page-dialect.py`。
 "
   (make-tex-block :kind kind :raw raw :children children :meta meta
                   :start start :end end :edited-p edited-p))
