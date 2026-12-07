@@ -150,24 +150,53 @@ Only open trusted documents."
     path))
 
 (defun eik-page->stream (page stream &key (system "eikonal.latex"))
-  "Write PAGE to STREAM as a v1 `.eikon` page (header + forms).
+  "Write PAGE to STREAM as a PF1 `.eikon` page: preamble + document + pagedata.
 
-SYSTEM is accepted for old callers but no longer written as a top-level form:
-v1 pages do not execute arbitrary forms, so the header's requires list is the
-only declaration of what the page needs."
-  (declare (ignore system))
-  (let ((elements (eik-page-elements page))
-        (*package* (find-package '#:cl-user))
-        (*print-readably* t)
-        (*print-pretty* t)
-        (*print-case* :downcase)
-        (*print-circle* t)
-        (*print-right-margin* 100))
-    (eikonal.page:write-page-header stream :elements elements)
-    (format stream ";; 由 eikonal.latex ~a 导入。~%" +latex-version+)
-    (write (base:document-form elements) :stream stream)
-    (terpri stream))
-  stream)
+The four-section format replaced the old `;;;` header in PF1 (2026-12-07);
+`eikonal.page:write-page-header` no longer exists, which took this writer down
+with a READ error at compile time (RF1.0.3).  SYSTEM is still accepted for old
+callers; the preamble's `:requires` list is the only declaration of what the
+page needs, so it defaults to this system."
+  (let* ((elements (eik-page-elements page))
+         (page-p (typep page 'eikonal.page:document))
+         (fields (and page-p (eikonal.page:document-fields page)))
+         (read-only-p (and page-p (eikonal.page:document-read-only-p page)))
+         (payload-table (make-hash-table :test #'equal))
+         (payloads '())
+         (payload-counter 0)
+         (*package* (find-package '#:cl-user))
+         ;; PF1 pages are plain text: strings print as "…", not #A(...).
+         (*print-readably* nil)
+         (*print-pretty* t)
+         (*print-case* :downcase)
+         (*print-circle* nil)
+         (*print-right-margin* 100))
+    (labels ((collect-payload (format bytes)
+               (let* ((key (cons format (coerce bytes 'list)))
+                      (entry (gethash key payload-table)))
+                 (if entry
+                     (list 'eikonal.page:data-ref (first entry))
+                     (let ((entry (list (intern (format nil "PAYLOAD-~d"
+                                                       (incf payload-counter))
+                                                *package*)
+                                        format bytes)))
+                       (setf (gethash key payload-table) entry)
+                       (push entry payloads)
+                       (list 'eikonal.page:data-ref (first entry)))))))
+      (let ((eikonal.page:*page-payload-collector* #'collect-payload))
+        (eikonal.page:write-page-preamble
+         stream
+         :requires (list system)
+         :fields (loop for (key . value) in fields
+                       collect (intern (string-upcase key) :keyword)
+                       collect value)
+         :read-only-p read-only-p)
+        (format stream ";; 由 eikonal.latex ~a 导入。~%" +latex-version+)
+        (eikonal.page:write-page-form
+         (eikonal.page:document-form elements) stream)
+        (terpri stream))
+      (eikonal.page:write-page-pagedata stream (nreverse payloads)))
+    stream))
 
 (defun read-eik-file (path)
   "Load PATH (string or pathname) as a `.eikon` page.  Returns a BASE:DOCUMENT.
