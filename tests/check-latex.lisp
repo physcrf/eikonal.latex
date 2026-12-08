@@ -606,6 +606,43 @@ Tail.
     (dolist (path (list eik-path tex-path bbl-path bib-path))
       (ignore-errors (delete-file path))))
 
+  ;; NL1.6: .ebib library -> .bbl (resource without a type prefers .ebib).
+  (let* ((eik-path (merge-pathnames "bibliography-ebib.eikon" directory))
+         (tex-path (merge-pathnames "bibliography-ebib.tex" directory))
+         (bbl-path (make-pathname :type "bbl" :defaults tex-path))
+         (ebib-path (merge-pathnames "refs.ebib" directory)))
+    (let ((library (ebib.native:make-library :name "refs")))
+      (dolist (spec '(("knuth1984" "Knuth, Donald E." "1984" "Literate Programming")
+                      ("lamport1994" "Lamport, Leslie" "1994" "LaTeX")
+                      ("zeta2020" "Zeta, Zoe" "2020" "A Last Paper")))
+        (ebib.native:add-entry
+         library :key (first spec) :type "article"
+         :fields (list (cons "author" (second spec))
+                       (cons "year" (third spec))
+                       (cons "title" (fourth spec)))))
+      (ebib.native:save-library library :path ebib-path))
+    (check "resource resolution prefers .ebib"
+           (string= "ebib"
+                    (pathname-type (eikonal.latex::bibliography-resource-path "refs" directory))))
+    (tex-file->eik-file (fixture-path "bibliography") eik-path)
+    (multiple-value-bind (out-tex out-bbl)
+        (latex-export-file eik-path tex-path)
+      (declare (ignore out-tex))
+      (check "native .ebib produces a .bbl"
+             (and out-bbl (probe-file out-bbl)))
+      (let ((bbl (and (probe-file bbl-path)
+                      (uiop:read-file-string bbl-path :external-format :utf-8))))
+        (check ".ebib .bbl has all three bibitems"
+               (and bbl
+                    (search "\\bibitem{knuth1984}" bbl)
+                    (search "\\bibitem{lamport1994}" bbl)
+                    (search "\\bibitem{zeta2020}" bbl)))
+        (check ".ebib .bbl keeps plain author order"
+               (and bbl (< (search "knuth1984" bbl)
+                           (search "lamport1994" bbl))))))
+    (dolist (path (list eik-path tex-path bbl-path ebib-path))
+      (ignore-errors (delete-file path))))
+
   (let* ((source (fixture-source "simple"))
          (page (tex-source->eik-page source :page-kind :document))
          (path (merge-pathnames "document.eikon" directory)))

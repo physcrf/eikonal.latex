@@ -116,12 +116,20 @@ in the first version; WRITE-LATEX-BBL reports a clear error."
 (defun bibliography-resource-path (resource base-directory)
   "Resolve \\bibliography / \\addbibresource RESOURCE against BASE-DIRECTORY.
 
-A resource without a type gets `.bib`."
-  (let* ((path (pathname resource))
-         (with-type (if (pathname-type path)
-                        path
-                        (make-pathname :type "bib" :defaults path))))
-    (uiop:ensure-absolute-pathname with-type base-directory)))
+A resource without a type prefers `.ebib` when it exists (NL1.6), else `.bib`;
+an explicit `.ebib`/`.bib` is used as written.  The caller reports a missing
+file with the resolved path, so the message names what was actually tried."
+  (let* ((path (uiop:ensure-absolute-pathname
+                (pathname resource) base-directory))
+         (type (pathname-type path)))
+    (if type
+        path
+        (let ((ebib (make-pathname :type "ebib" :defaults path))
+              (bib (make-pathname :type "bib" :defaults path)))
+          (cond
+            ((probe-file ebib) ebib)
+            ((probe-file bib) bib)
+            (t bib))))))
 
 (defun load-bibliography-database (resources base-directory)
   "Load every RESOURCE into a fresh EBIB database."
