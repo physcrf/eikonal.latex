@@ -136,28 +136,6 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
       (:raw (if (string= (string-trim '(#\Space #\Tab #\Newline) text) "") "" text))
       (otherwise text))))
 
-(defmethod make-load-form ((block tex-block) &optional environment)
-  (declare (ignore environment))
-  (let ((children (tex-block-children block))
-        ;; Diagnostics are derived from the source and recomputed on import; they
-        ;; hold structs and would make the page form non-serializable.  Keep only
-        ;; plain metadata in the .eikon form.
-        (meta (loop for (key value) on (tex-block-meta block) by #'cddr
-                    unless (eq key :diagnostics)
-                      append (list key value))))
-    `(eikonal.latex:tex-block
-      :kind ,(tex-block-kind block)
-      :raw ,(tex-block-raw block)
-      :children ,(if children
-                     `(list ,@(mapcar (lambda (child)
-                                        (make-load-form child))
-                                      children))
-                     nil)
-      :meta ,(api:document-value-form meta)
-      :start ,(tex-block-start block)
-      :end ,(tex-block-end block)
-      :edited-p ,(tex-block-edited-p block))))
-
 ;;; ---------------------------------------------------------------------------
 ;;; Documents
 ;;; ---------------------------------------------------------------------------
@@ -190,16 +168,6 @@ CONTROL and ARGUMENTS are passed to FORMAT NIL."
   (tex-document-body document))
 
 (defun tex-block (&key (kind :raw) (raw "") children meta start end edited-p)
-  "MAKE-TEX-BLOCK 的短别名：`.eikon` 页面与文档里写 TeX 块用这个。
-
-`MAKE-TEX-BLOCK` 仍是 Lisp 构造器，但不再是页面操作符：旧页面写 `make-tex-block` 会得到占位，
-读入时打一次退役告警；迁移脚本见 `tools/migrate-page-dialect.py`。
-"
+  "MAKE-TEX-BLOCK 的 Lisp 短构造器（解析器内部用，不是页面操作符）。"
   (make-tex-block :kind kind :raw raw :children children :meta meta
                   :start start :end end :edited-p edited-p))
-
-;;; `.eikon` 页面构造器登记（EF1 §3.6）。旧的 MAKE-TEX-BLOCK 不再登记。
-(eval-when (:load-toplevel :execute)
-  (eikonal.page:define-page-operator 'tex-block
-                                     :provider :eikonal.latex
-                                     :documentation "造一个 TeX 块。"))

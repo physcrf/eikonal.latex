@@ -63,173 +63,100 @@ normalize anything beyond the LF normalization done by the reader."
 ;;; Page elements
 ;;; ---------------------------------------------------------------------------
 
-(defgeneric eik-page-elements (page)
+(defgeneric eikon-page-elements (page)
   (:documentation "A page or element list as a list of .eikon elements."))
 
-(defmethod eik-page-elements ((page eikonal.page:document))
+(defmethod eikon-page-elements ((page eikonal.page:document))
   (base:document-elements page))
 
-(defmethod eik-page-elements ((page list))
+(defmethod eikon-page-elements ((page list))
   page)
 
-(defmethod eik-page-elements ((page t))
+(defmethod eikon-page-elements ((page t))
   (error 'latex-export-error
          :element page
          :message "这不是一个页面（也不是元素列表）："))
-
-(defgeneric eik-element->source (element &key ignore-unknown)
-  (:documentation "One .eikon element as LaTeX source text."))
-
-(defmethod eik-element->source ((element string) &key ignore-unknown)
-  (declare (ignore ignore-unknown))
-  element)
-
-(defmethod eik-element->source ((element (eql :line)) &key ignore-unknown)
-  (declare (ignore ignore-unknown))
-  (string #\Newline))
-
-(defmethod eik-element->source ((element tex-block) &key ignore-unknown)
-  (declare (ignore ignore-unknown))
-  (tex-block->source element))
-
-(defmethod eik-element->source (element &key ignore-unknown)
-  (if ignore-unknown
-      ""
-      (error 'latex-export-error
-             :element element
-             :message "页面里有无法写成 LaTeX 的元素：")))
-
-(defun eik-page->tex-source (page &key ignore-unknown)
-  "Turn a .eikon page (or an element list) back into LaTeX source.
-
-Strings are written as-is, :LINE becomes a newline, and TEX-BLOCK objects write
-their RAW source.  Unless IGNORE-UNKNOWN is true, any other element signals
-LATEX-EXPORT-ERROR naming the object."
-  (with-output-to-string (out)
-    (dolist (element (eik-page-elements page))
-      (write-string (eik-element->source element :ignore-unknown ignore-unknown)
-                    out))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Import / export between paths
 ;;; ---------------------------------------------------------------------------
 
-(defun default-eik-path (tex-path)
+(defun default-eikon-path (tex-path)
   "TeX 导入的默认页面后缀：`.eikon`（新格式；不再默认写旧 `.eikon`）。"
   (make-pathname :type "eikon" :defaults (pathname tex-path)))
 
-(defun default-tex-path (eik-path)
-  (make-pathname :type "tex" :defaults (pathname eik-path)))
+(defun default-tex-path (eikon-path)
+  (make-pathname :type "tex" :defaults (pathname eikon-path)))
 
-(defun write-eik-file (page path &key (system "eikonal.latex"))
-  "Write PAGE as a runnable .eikon page at PATH.
+(defun %eikon-page->document (page path)
+  "PAGE (a page document or an eikon document) as an eikonal document."
+  (if (typep page 'eikonal.page:document)
+      (eikonal.eikon:eikon-document-from-page page :path path)
+      page))
 
-The file starts with the standard eikonal v3 header, then loads this package so
-the constructor names in the page resolve, then writes the page form itself.
-Only open trusted documents."
-  (let* ((path (merge-pathnames (pathname path) (uiop:getcwd)))
-         (temporary (merge-pathnames
-                     (format nil ".~a.eikon-~d-~d.tmp"
-                             (or (pathname-name path) "page")
-                             (get-universal-time)
-                             (random 1000000))
-                     (uiop:pathname-directory-pathname path)))
-         (elements (eik-page-elements page)))
+(defun write-eikon-file (page path &key (system "eikonal.latex"))
+  "Write the semantic PAGE as a `.eikon` page at PATH.
+
+SYSTEM is accepted for old callers; the page writer derives :requires from the
+elements themselves."
+  (declare (ignore system))
+  (let* ((path (uiop:ensure-absolute-pathname (pathname path) (uiop:getcwd)))
+         (document (%eikon-page->document page path)))
     (ensure-directories-exist path)
-    (handler-case
-        (progn
-          (with-open-file (out temporary :direction :output
-                                         :if-exists :supersede
-                                         :if-does-not-exist :create
-                                         :external-format :utf-8)
-            (eik-page->stream elements out :system system))
-          (uiop:rename-file-overwriting-target temporary path))
-      (error (condition)
-        (ignore-errors (delete-file temporary))
-        (error condition)))
+    (eikonal.eikon:eikon-document-save document path)
     path))
 
-(defun eik-page->stream (page stream &key (system "eikonal.latex"))
-  "Write PAGE to STREAM as a PF1 `.eikon` page: preamble + document + pagedata.
+(defun eikon-page->stream (page stream &key (system "eikonal.latex"))
+  "Write the semantic PAGE to STREAM in the PF1 `.eikon` format."
+  (declare (ignore system))
+  (let ((document (%eikon-page->document page nil)))
+    (eikonal.eikon:write-eikon-document-to-stream document stream))
+  stream)
 
-The four-section format replaced the old `;;;` header in PF1 (2026-12-07);
-`eikonal.page:write-page-header` no longer exists, which took this writer down
-with a READ error at compile time (RF1.0.3).  SYSTEM is still accepted for old
-callers; the preamble's `:requires` list is the only declaration of what the
-page needs, so it defaults to this system."
-  (let* ((elements (eik-page-elements page))
-         (page-p (typep page 'eikonal.page:document))
-         (fields (and page-p (eikonal.page:document-fields page)))
-         (read-only-p (and page-p (eikonal.page:document-read-only-p page)))
-         (payload-table (make-hash-table :test #'equal))
-         (payloads '())
-         (payload-counter 0)
-         (*package* (find-package '#:cl-user))
-         ;; PF1 pages are plain text: strings print as "…", not #A(...).
-         (*print-readably* nil)
-         (*print-pretty* t)
-         (*print-case* :downcase)
-         (*print-circle* nil)
-         (*print-right-margin* 100))
-    (labels ((collect-payload (format bytes)
-               (let* ((key (cons format (coerce bytes 'list)))
-                      (entry (gethash key payload-table)))
-                 (if entry
-                     (list 'eikonal.page:data-ref (first entry))
-                     (let ((entry (list (intern (format nil "PAYLOAD-~d"
-                                                       (incf payload-counter))
-                                                *package*)
-                                        format bytes)))
-                       (setf (gethash key payload-table) entry)
-                       (push entry payloads)
-                       (list 'eikonal.page:data-ref (first entry)))))))
-      (let ((eikonal.page:*page-payload-collector* #'collect-payload))
-        (eikonal.page:write-page-preamble
-         stream
-         :requires (list system)
-         :fields (loop for (key . value) in fields
-                       collect (intern (string-upcase key) :keyword)
-                       collect value)
-         :read-only-p read-only-p)
-        (format stream ";; 由 eikonal.latex ~a 导入。~%" +latex-version+)
-        (eikonal.page:write-page-form
-         (eikonal.page:document-form elements) stream)
-        (terpri stream))
-      (eikonal.page:write-page-pagedata stream (nreverse payloads)))
-    stream))
+(defun read-eikon-file (path)
+  "Load PATH as an eikonal document (cross-references relinked)."
+  (eikonal.eikon:eikon-document-load
+   (uiop:ensure-absolute-pathname (pathname path) (uiop:getcwd))))
 
-(defun read-eik-file (path)
-  "Load PATH (string or pathname) as a `.eikon` page.  Returns a BASE:DOCUMENT.
+(defun %tex-export-path (path)
+  "Return PATH with type .tex when it has no explicit type."
+  (if (or (null (pathname-type path))
+          (string-equal (pathname-type path) "tex"))
+      (make-pathname :type "tex" :defaults path)
+      path))
 
-BASE:LOAD-DOCUMENT rebinds *DEFAULT-PATHNAME-DEFAULTS* to the file's directory;
-a relative pathname would then be resolved twice.  Make it absolute first."
-  (base:load-document (uiop:ensure-absolute-pathname (pathname path)
-                                                     (uiop:getcwd))))
+(defun tex-file->eikon-file (tex-path &optional eikon-path)
+  "Import TEX-PATH into a semantic `.eikon` page, by default next to it.
+Return (values EIKON-PATH DIAGNOSTICS)."
+  (let* ((tex-path (uiop:ensure-absolute-pathname (pathname tex-path)
+                                                  (uiop:getcwd)))
+         (eikon-path (uiop:ensure-absolute-pathname
+                    (or eikon-path (default-eikon-path tex-path)) (uiop:getcwd)))
+         (document (read-tex-file tex-path)))
+    (multiple-value-bind (page diagnostics)
+        (tex-document->eikon-page
+         document
+         :base-directory (uiop:pathname-directory-pathname tex-path)
+         :eikon-path eikon-path)
+      (write-eikon-file page eikon-path)
+      (values eikon-path diagnostics))))
 
-(defun tex-file->eik-file (tex-path &optional eik-path)
-  "Import TEX-PATH into a `.eikon` page, by default next to it."
-  (let* ((tex-path (pathname tex-path))
-         (eik-path (or eik-path (default-eik-path tex-path)))
-         (document (read-tex-file tex-path))
-         (page (tex-document->eik-page document)))
-    (write-eik-file page eik-path)
-    eik-path))
+(defun eikon-file->tex-file (eikon-path &optional tex-path)
+  "Export EIKON-PATH to a .tex file using the core structured exporter.
 
-(defun eik-file->tex-file (eik-path &optional tex-path)
-  "Export EIK-PATH to a .tex file, by default next to it with type .tex.
-
-This is the .tex-only library entry point.  Use LATEX-EXPORT-FILE (or
-M-x latex-export) when a .bbl should also be generated."
-  (let* ((eik-path (pathname eik-path))
-         (tex-path (or tex-path (default-tex-path eik-path)))
-         (page (read-eik-file eik-path))
-         (source (eik-page->tex-source page)))
-    (with-open-file (out tex-path :direction :output
-                                  :if-exists :supersede
-                                  :if-does-not-exist :create
-                                  :external-format :utf-8)
-      (write-string source out))
-    tex-path))
+This is the .tex-only library entry point; it returns the path of the main
+.tex file that the exporter wrote."
+  (let* ((eikon-path (uiop:ensure-absolute-pathname (pathname eikon-path)
+                                                  (uiop:getcwd)))
+         (tex-path (uiop:ensure-absolute-pathname
+                    (%tex-export-path (or tex-path (default-tex-path eikon-path)))
+                    (uiop:getcwd)))
+         (directory (uiop:pathname-directory-pathname tex-path))
+         (basename (or (pathname-name tex-path) "export"))
+         (document (read-eikon-file eikon-path)))
+    (ensure-directories-exist tex-path)
+    (eikonal.eikon:eikon-export-latex document directory :basename basename)
+    (merge-pathnames (format nil "~a.tex" basename) directory)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Citations and bibliography (LaTeX syntax only)

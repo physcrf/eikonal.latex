@@ -383,6 +383,7 @@ Return (values BLOCK NEXT-INDEX)."
          (starred nil)
          (optional-title nil)
          (title nil)
+         (title-raw nil)
          (title-end nil)
          (diagnostics '()))
     (setf cursor (skip-token-whitespace tokens cursor end))
@@ -401,6 +402,7 @@ Return (values BLOCK NEXT-INDEX)."
         (read-braced-token-group source tokens cursor end)
       (if content
           (setf title (tex-plain-title content)
+                title-raw content
                 title-end group-end
                 cursor next)
           (progn
@@ -417,7 +419,8 @@ Return (values BLOCK NEXT-INDEX)."
       :kind :section
       :raw (subseq source start (or title-end (tex-token-end token)))
       :meta (list :command name :level level :starred starred
-                  :title title :optional-title optional-title
+                  :title title :title-raw title-raw
+                  :optional-title optional-title
                   :diagnostics diagnostics)
       :start start
       :end (or title-end (tex-token-end token)))
@@ -425,10 +428,13 @@ Return (values BLOCK NEXT-INDEX)."
 
 (defun consume-environment-tokens (source tokens index end context)
   "Consume the environment that starts at INDEX.
-Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
+Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC
+                CONTENT-START CONTENT-END).  CONTENT-START/END delimit the
+environment body, after \\begin{name} and before \\end{name}."
   (let* ((token (aref tokens index))
          (name (tex-token-name token))
          (verbatim (latex-context-verbatim-environment-p context name))
+         (content-start (tex-token-end token))
          (cursor (1+ index))
          (depth 1)
          (close-index nil))
@@ -443,7 +449,8 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
               (let ((after (+ position (length needle))))
                 (setf close-index (token-index-at-or-after tokens after end))
                 (return-from consume-environment-tokens
-                  (values (or close-index end) after t nil)))
+                  (values (or close-index end) after t nil
+                          content-start position)))
               (return-from consume-environment-tokens
                 (values end
                         (if (< index end)
@@ -456,7 +463,11 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
                               (+ (tex-token-start token)
                                  (length (tex-token-text token))))
                          :error :unclosed-environment
-                         "环境 ~s 没有对应的 \\end{~a}。" name name)))))
+                         "环境 ~s 没有对应的 \\end{~a}。" name name)
+                        content-start
+                        (if (< index end)
+                            (tex-token-end (aref tokens (1- end)))
+                            (length source))))))
         (loop while (< cursor end)
               for one = (aref tokens cursor)
               do (case (tex-token-kind one)
@@ -474,7 +485,9 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
         (values (1+ close-index)
                 (tex-token-end (aref tokens close-index))
                 verbatim
-                nil)
+                nil
+                content-start
+                (tex-token-start (aref tokens close-index)))
         (values end
                 (if (< index end)
                     (tex-token-end (aref tokens (1- end)))
@@ -486,7 +499,11 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
                       (+ (tex-token-start token)
                          (length (tex-token-text token))))
                  :error :unclosed-environment
-                 "环境 ~s 没有对应的 \\end{~a}。" name name)))))
+                 "环境 ~s 没有对应的 \\end{~a}。" name name)
+                content-start
+                (if (< index end)
+                    (tex-token-end (aref tokens (1- end)))
+                    (length source))))))
 
 (defun environment-block (source tokens index end context)
   "Consume an environment at INDEX.  Return (values BLOCK NEXT-INDEX)."
@@ -498,7 +515,8 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
       (pushnew (string-downcase name)
                (latex-context-unknown-environments context)
                :test #'equal))
-    (multiple-value-bind (next block-end verbatim diagnostic)
+    (multiple-value-bind (next block-end verbatim diagnostic
+                          content-start content-end)
         (consume-environment-tokens source tokens index end context)
       (declare (ignore verbatim))
       (let* ((effective-kind (or kind :opaque))
@@ -511,6 +529,9 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
                          :math-p (eq effective-kind :math)
                          :verbatim-p (eq effective-kind :verbatim)
                          :opaque-p (eq effective-kind :opaque)
+                         :content-start content-start
+                         :content-end content-end
+                         :body (subseq source content-start content-end)
                          :diagnostics (and diagnostic (list diagnostic)))))
         (values
          (make-tex-block :kind block-kind
@@ -538,11 +559,15 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
             do (setf close-index cursor)
                (return)
           do (incf cursor))
-    (let ((block-end (if close-index
+    (let* ((block-end (if close-index
                          (tex-token-end (aref tokens close-index))
                          (if (< index end)
                              (tex-token-end (aref tokens (1- end)))
                              (length source))))
+          (content-start (tex-token-end token))
+          (content-end (if close-index
+                           (tex-token-start (aref tokens close-index))
+                           block-end))
           (diagnostic (unless close-index
                         (make-tex-diagnostic-at
                          source start
@@ -555,6 +580,9 @@ Return (values END-INDEX END-POSITION VERBATIM-P DIAGNOSTIC)."
         :raw (subseq source start block-end)
         :meta (list :delimiter text
                     :math-p t
+                    :content-start content-start
+                    :content-end content-end
+                    :body (subseq source content-start content-end)
                     :diagnostics (and diagnostic (list diagnostic)))
         :start start
         :end block-end)
@@ -637,7 +665,10 @@ blank line."
                           (return))
                         (incf cursor))))
                  (:begin-environment
-                  (if (zerop brace-depth)
+                  ;; \begin{smallmatrix} inside $...$ is inline math, not a
+                  ;; top-level block boundary.  Splitting it here loses the
+                  ;; surrounding paragraph and its math context.
+                  (if (and (zerop brace-depth) (not inline-math))
                       (progn
                         (setf block-end (tex-token-start token)
                               next-index cursor)

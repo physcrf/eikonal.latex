@@ -136,14 +136,13 @@
    ;; ------------------------------------------------------------------
    #:tex-document->source
    #:tex-block->source
-   #:tex-source->eik-page
-   #:tex-document->eik-page
-   #:eik-page->tex-source
-   #:write-eik-file
-   #:read-eik-file
-   #:eik-page->stream
-   #:tex-file->eik-file
-   #:eik-file->tex-file
+   #:tex-source->eikon-page
+   #:tex-document->eikon-page
+   #:write-eikon-file
+   #:read-eikon-file
+   #:eikon-page->stream
+   #:tex-file->eikon-file
+   #:eikon-file->tex-file
    #:latex-export-error
    #:latex-export-error-element
    #:latex-bibliography-unavailable
@@ -201,14 +200,7 @@
    ;; ------------------------------------------------------------------
    ;; Objects, rendering, mode, commands
    ;; ------------------------------------------------------------------
-   #:latex-document
-   #:make-latex-document
-   #:latex-document-p
-   #:latex-document-blocks
-   #:latex-document-source
    #:make-latex-page
-   #:latex-block-preview-lines
-   #:latex-preview-lines
    #:latex-mode
    #:latex-table
 
@@ -220,4 +212,21 @@
    #:com-latex-export
    #:com-latex-import-buffer
    #:com-latex-preview
-   #:com-latex-physics-report))
+   #:com-latex-physics-report
+
+   ;; ------------------------------------------------------------------
+   ;; Semantic import internals that tests and callers may inspect
+   ;; ------------------------------------------------------------------
+   #:tex-macro
+   #:make-tex-macro
+   #:tex-macro-p
+   #:tex-macro-name
+   #:tex-macro-nargs
+   #:tex-macro-body
+   #:tex-macro-optional-default
+   #:tex-parse-macros
+   #:tex-expand-macros
+   #:tex-math-normalize
+   #:tex-inline-elements
+   #:tex-inline-plain-text
+   #:tex-document-metadata))

@@ -1,37 +1,52 @@
 # eikonal.latex
 
-LaTeX ↔ `.eikon` 页面格式的导入/导出包。目标是**无损优先**：未知 TeX 原样保留，
-不猜宏语义，不跑 TeX 引擎。四个可安装包之一。
+LaTeX → `.eikon` 的语义导入包。目标不是保留 TeX 源码，而是把文档结构转成
+eikonal 节点：标题、段落、公式、引用、文献、图、表、列表、verbatim。导出方向
+复用 core 的 `eikonal.export/latex` 结构导出，不再自己拼接源码。
 
 ## 能力
 
-- `.tex` → `.eikon` 导入、`.eikon` → `.tex` 导出；块级保存原始源码切片，写回不重
-  构造语义文本，只统一换行。
-- 解析 preamble/正文/tail、`\part`…`\subparagraph`、顶层环境、数学定界符、整行
-  注释；未知命令/环境/包保留。
-- `latex-profile.lisp` 的包 capability 表覆盖 article/book/report、amsmath、
-  mathtools、graphicx、hyperref、listings、minted、verbatim、tikz、algorithm2e、
-  booktabs、biblatex/natbib、siunitx 等；支持显式 hint。
-- `physics.sty` 常用命令（`\qty`、`\abs`、`\dv`、`\pdv`、`\braket`、`\mel`、
-  `\comm`、`\mqty` 等）由参数读取器与预览展开器支持，导出仍写原始源码。
-- 引用/文献 key 按 LaTeX 语法解析；`.bbl` 直接由 `eikonal.ebib` 生成，不依赖
-  `bibtex`/`biber`。
-- 不实现 TeX 引擎、宏展开或 PDF 预览。
+- `.tex` → `.eikon`：
+  - `\part`…`\subparagraph` → `(block :heading …)`，层级按文档类映射（book 的
+    chapter 是 1 级）；`\label` 挂到相邻的标题/公式/图/表。
+  - 行内/行间数学 → `eikonal.math` 公式对象：`$…$`、`\(…\)`、`$$…$$`、`\[…\]`、
+    `equation/align/gather/multline/…`；支持 preamble 的 `\newcommand` /
+    `\def` / `\DeclareMathOperator` 展开和 physics.sty 常用调用。
+  - `\ref` / `\eqref` / `\cref` 等 → `xref` 对象；`\cite` 系列 → citation 对象；
+    `\bibliography` / `\addbibresource` → 页面字段与 bibliography 块。
+  - `figure` + `\includegraphics` → figure 对象；一个 figure 里的多张图
+    （`subfigure` 环境、`\subfloat`、`\subfigure` 命令或多个裸
+    `\includegraphics`）拆成多个 figure 对象，子图 caption/label 保留；
+    外层 caption/label 在无法挂到子图组时按段落保留。`tabular` → table block；
+    `itemize` / `enumerate` / `description` → list-item 块；`verbatim` /
+    `lstlisting` → code 块。
+  - `\textbf` / `\emph` / `\texttt` 等 → text-run 属性；`\textsuperscript` /
+    `\textsubscript` → text-run 的 `:script :super` / `:sub` 属性。
+  - `\title` / `\author` / `\affiliation` / `\date` → 页面字段与正文；
+    `abstract` → 文本。
+- `.eikon` → `.tex`：委托 core 的 `eikonal.export/latex`（结构化投影）。文献
+  直接写进 `.tex`，不需要单独的 `.bbl`；`write-latex-bbl` 仍保留为独立工具。
+- **没有源码保真承诺**：未知命令保留可见参数并记诊断；无法解析的数学退回
+  可见文本；不认识的 TeX 环境按代码块保留。诊断随 `tex-document->eikon-page` /
+  `tex-file->eikon-file` 作为第二个返回值返回。
+- 不实现 TeX 引擎、完整 TeX 宏语义或 PDF 预览。
+- 五个同级可安装包之一。
 
 ## 包契约
 
 - 系统：`eikonal.latex`；入口系统 `eikonal.latex`；包名 `latex`
 - 模式：`latex-mode`；文件类型 `tex`、`ltx`、`latex`
-- 主要 API：`tex-file->eik-file`、`eik-file->tex-file`、`parse-tex-source`、
-  `tex-document->eik-page`、`eik-page->tex-source`
+- 主要 API：`tex-file->eikon-file`、`eikon-file->tex-file`、`parse-tex-source`、
+  `tex-document->eikon-page`、`tex-source->eikon-page`
 
 ## 文件与测试
 
 - 源码：`tex-reader.lisp`、`tex-scanner.lisp`、`tex-ast.lisp`、`tex-writer.lisp`、
-  `mode.lisp`、`render.lisp`、`commands.lisp`、`latex-profile.lisp`、
-  `latex-physics.lisp`、`latex-bibliography.lisp`、`eik-bridge.lisp`
+  `tex-macros.lisp`、`tex-math-import.lisp`、`tex-inline.lisp`、`eikon-bridge.lisp`、
+  `mode.lisp`、`commands.lisp`、`latex-profile.lisp`、`latex-physics.lisp`、
+  `latex-bibliography.lisp`
 - 构建清单：`eikonal.latex.asd`、`eikonal-package.sexp`、`Makefile`
-- 依赖：core eikonal、同级 `../eikonal.ebib`（文献/`.bbl`）
+- 依赖：core eikonal（document/eikon/math/image）、同级 `../eikonal.ebib`
 - 测试：在仓库根运行 `make test`
 
 本仓库只保留本 README 一页简报；旧 docs/design 与归档文档已清理。

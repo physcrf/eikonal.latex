@@ -67,6 +67,7 @@
   (mapcar (lambda (name) (latex-command-cell name :kind :command))
           '("emph" "textbf" "textit" "textsl" "textsc" "texttt"
             "textsf" "textrm" "textup" "textmd" "underline" "mbox"
+            "textsuperscript" "textsubscript"
             "footnote" "footnotemark" "footnotetext" "marginpar"
             "label" "ref" "pageref" "eqref" "cite" "citep" "citet"
             "citealp" "citeauthor" "citeyear" "nocite"

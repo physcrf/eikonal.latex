@@ -44,65 +44,33 @@ process working directory."
 ;;; File entry points
 ;;; ---------------------------------------------------------------------------
 
-(defun latex-import-file (tex-path &optional eik-path)
-  "Import TEX-PATH to EIK-PATH and return the .eikon pathname."
-  (tex-file->eik-file tex-path eik-path))
+(defun latex-import-file (tex-path &optional eikon-path)
+  "Import TEX-PATH to EIKON-PATH and return the .eikon pathname."
+  (tex-file->eikon-file tex-path eikon-path))
 
-(defun latex-export-file (eik-path &optional tex-path &key (write-bbl t))
-  "Export EIK-PATH to TEX-PATH.
+(defun latex-export-file (eikon-path &optional tex-path &key (write-bbl t))
+  "Export EIKON-PATH to TEX-PATH with the core structured exporter.
 
-When the source contains citations or bibliography declarations, also write a
-directly usable <jobname>.bbl from eikonal.ebib.  The .tex is written before the
-.bbl: a bibliography error (missing .bib, missing key, biblatex) is signalled
-afterwards and no partial .bbl is left behind.  Pass :WRITE-BBL NIL to write
-only the .tex.
+Core export projects citations and the bibliography directly into the .tex;
+it does not need a separate .bbl.  The keyword remains accepted for callers of
+the old API.  Returns (values TEX-PATH NIL)."
+  (declare (ignore write-bbl))
+  (values (eikon-file->tex-file eikon-path tex-path) nil))
 
-Returns (values TEX-PATH BBL-PATH-OR-NIL)."
-  (let* ((page (read-eik-file eik-path))
-         (source (eik-page->tex-source page))
-         (tex-path (uiop:ensure-absolute-pathname
-                    (pathname (or tex-path
-                                  (default-tex-path (pathname eik-path))))
-                    (uiop:getcwd)))
-         (document (parse-tex-source source))
-         (has-bibliography (or (latex-citations document)
-                               (latex-bibliography-resources document)))
-         (bbl-path nil))
-    (with-open-file (out tex-path :direction :output
-                                  :if-exists :supersede
-                                  :if-does-not-exist :create
-                                  :external-format :utf-8)
-      (write-string source out))
-    (when (and write-bbl has-bibliography)
-      ;; Build the whole .bbl before opening the target: a missing key or .bib
-      ;; must not leave an empty/partial .bbl behind.
-      (let ((body (with-output-to-string (out)
-                    (write-latex-bbl
-                     document out
-                     :base-directory (uiop:pathname-directory-pathname tex-path)))))
-        (when (plusp (length body))
-          (setf bbl-path (make-pathname :type "bbl" :defaults tex-path))
-          (with-open-file (out bbl-path :direction :output
-                                        :if-exists :supersede
-                                        :if-does-not-exist :create
-                                        :external-format :utf-8)
-            (write-string body out)))))
-    (values tex-path bbl-path)))
-
-(defun latex-import (tex-path &optional eik-path)
+(defun latex-import (tex-path &optional eikon-path)
   "Function form of M-x latex-import."
-  (latex-import-file tex-path eik-path))
+  (latex-import-file tex-path eikon-path))
 
-(defun latex-export (eik-path &optional tex-path &key (write-bbl t))
+(defun latex-export (eikon-path &optional tex-path &key (write-bbl t))
   "Function form of M-x latex-export."
-  (latex-export-file eik-path tex-path :write-bbl write-bbl))
+  (latex-export-file eikon-path tex-path :write-bbl write-bbl))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Commands
 ;;; ---------------------------------------------------------------------------
 
 (defun default-import-target (tex-path)
-  (default-eik-path tex-path))
+  (default-eikon-path tex-path))
 
 (api:define-command (com-latex-import :name "latex-import"
                                       :command-table latex-table) ()
@@ -133,9 +101,9 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
   (let* ((default (let* ((buffer (api:current-buffer))
                          (file (and buffer (api:buffer-file buffer))))
                     (and file
-                         (string-equal (or (pathname-type file) "") "eik")
+                         (string-equal (or (pathname-type file) "") "eikon")
                          file)))
-         (source (prompt-path "Eik 文件："
+         (source (prompt-path ".eikon 文件："
                               :default (or default
                                            (and (prompt-directory-default)
                                                 (merge-pathnames "document.eikon"
@@ -157,11 +125,10 @@ Returns (values TEX-PATH BBL-PATH-OR-NIL)."
                   (api:display-message "导出失败（.tex 可能已写出）：~a" condition))))))))
 
 (defun latex-preview-document (source)
-  "Parse SOURCE and wrap it as a one-object eikonal document."
-  (let* ((document (parse-tex-source source))
-         (object (make-latex-document :blocks (tex-document-body document)
-                                      :source (tex-document->source document))))
-    (api:document-from-elements (list (api:make-inline-object object)))))
+  "Parse SOURCE and build a semantic eikonal document for preview."
+  (multiple-value-bind (page diagnostics) (tex-source->eikon-page source)
+    (declare (ignore diagnostics))
+    (eikonal.eikon:eikon-document-from-page page)))
 
 (api:define-command (com-latex-preview :name "latex-preview"
                                        :command-table latex-table) ()

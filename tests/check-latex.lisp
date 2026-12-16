@@ -448,210 +448,369 @@ Tail.
 (check "physics calls skip \\verb"
        (null (physics-calls-in-string "\\verb|\\qty(x)|")))
 
-(let* ((document (fixture-document "physics"))
-       (block (find-if (lambda (one)
-                         (search "\\braket" (tex-block-raw one)))
-                       (tex-document-body document)))
-       (lines (latex-block-preview-lines
-               block :context (tex-document-context document))))
-  (check "physics paragraph preview expands calls"
-         (some (lambda (line) (search "⟨" line)) lines)))
-
-(let* ((document (fixture-document "physics"))
-       (block (find-if (lambda (one)
-                         (search "\\braket" (tex-block-raw one)))
-                       (tex-document-body document)))
-       (object (make-latex-document :blocks (tex-document-body document))))
-  (multiple-value-bind (width ascent descent)
-      (eikonal.editor.api:inline-object-metrics object nil)
-    (check "latex-document reports preview metrics without a stream"
-           (and (plusp width) (plusp ascent) (zerop descent))))
-  (multiple-value-bind (width ascent descent)
-      (eikonal.editor.api:inline-object-metrics block nil)
-    (check "tex-block reports preview metrics without a stream"
-           (and (plusp width) (plusp ascent) (zerop descent)))))
-
 ;;; ---------------------------------------------------------------------------
-;;; 8. .eikon pages
+;;; 8. Semantic .eikon pages
 ;;; ---------------------------------------------------------------------------
 
-(let* ((source (fixture-source "physics"))
-       (page (tex-source->eik-page source :page-kind :blocks)))
-  (check "blocks page has a preamble block"
-         (eq :preamble (tex-block-kind (first (eikonal.editor.api:document-elements page)))))
-  (check "blocks page exports byte-exactly"
-         (string= (normalize-newlines source)
-                  (eik-page->tex-source page)))
-  (check "blocks page keeps one object per top-level block"
-         (> (length (eikonal.editor.api:document-elements page)) 3)))
+(defun fixture-page (name &key eikon-path)
+  (tex-source->eikon-page (fixture-source name)
+                        :base-directory (merge-pathnames "fixtures/" *tests-directory*)
+                        :eikon-path eikon-path))
 
-(let* ((source (fixture-source "physics"))
-       (page (tex-source->eik-page source :page-kind :document))
-       (elements (eikonal.editor.api:document-elements page)))
-  (check "document page has exactly one latex-document object"
-         (and (= 1 (length elements))
-              (typep (first elements) 'latex-document)))
-  (check "document page exports byte-exactly"
-         (string= (normalize-newlines source)
-                  (eik-page->tex-source page))))
+(defun page-block-elements (page &optional kind)
+  (remove-if-not
+   (lambda (element)
+     (and (consp element)
+          (eq (first element) :block)
+          (or (null kind)
+              (eq (getf (rest element) :kind) kind))))
+   (eikonal.page:document-elements page)))
 
-(check "eik-page->tex-source writes strings and :line"
-       (string= (format nil "a~%b")
-                (eik-page->tex-source (list "a" :line "b"))))
+(defun page-inline-objects (page &optional type)
+  (remove-if-not
+   (lambda (element)
+     (and (not (stringp element))
+          (not (eq element :line))
+          (not (and (consp element) (eq (first element) :block)))
+          (or (null type) (typep element type))))
+   (eikonal.page:document-elements page)))
 
-(check "unknown page objects signal latex-export-error"
-       (handler-case
-           (progn (eik-page->tex-source (list (make-hash-table)))
-                  nil)
-         (latex-export-error () t)))
-(check "IGNORE-UNKNOWN skips unknown page objects"
-       (string= "" (eik-page->tex-source (list (make-hash-table))
-                                         :ignore-unknown t)))
-(check "latex-export-error names the element"
-       (handler-case
-           (eik-page->tex-source (list 42))
-         (latex-export-error (condition)
-           (eql 42 (latex-export-error-element condition)))))
+(defun nested-block-kinds (block)
+  (let ((children (getf (rest block) :children)))
+    (loop for child in children
+          when (and (consp child) (eq (first child) :block))
+            append (cons (getf (rest child) :kind)
+                         (nested-block-kinds child)))))
+
+(defun heading-attribute (heading key)
+  (getf (getf (rest heading) :attributes) key))
+
+(let* ((page (fixture-page "sections"))
+       (headings (page-block-elements page :heading)))
+  (check "sections become heading blocks"
+         (= 7 (length headings)))
+  (check "heading levels follow the book class"
+         (equal '(1 1 2 3 4 5 6)
+                (mapcar (lambda (heading)
+                          (heading-attribute heading :level))
+                        headings)))
+  (check "heading title text is kept"
+         (some (lambda (heading)
+                 (search "Introduction" (prin1-to-string heading)))
+               headings)))
+
+(let* ((page (fixture-page "math"))
+       (formulas (page-inline-objects page 'eikonal.math:formula)))
+  (check "inline and display math become formula objects"
+         (= 6 (length formulas)))
+  (check "equation label is attached to its formula"
+         (find "eq:one" formulas :key #'eikonal.math:formula-label :test #'equal))
+  (check "display style is preserved"
+         (some (lambda (formula)
+                 (eq :display (eikonal.math:formula-style formula)))
+               formulas))
+  (check "inline style is preserved"
+         (some (lambda (formula)
+                 (eq :inline (eikonal.math:formula-style formula)))
+               formulas)))
+
+(let* ((source "\\documentclass{article}
+\\begin{document}
+\\section{Intro}\\label{sec:intro}
+See \\ref{eq:one}.\\begin{equation}\\label{eq:one}x=1\\end{equation}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (heading (first (page-block-elements page :heading)))
+       (xrefs (page-inline-objects page 'eikonal.eikon:cross-reference)))
+  (check "a label after a section attaches to the heading"
+         (string= "sec:intro" (heading-attribute heading :label)))
+  (check "\\ref becomes a cross-reference object"
+         (= 1 (length xrefs)))
+  (check "cross-reference label is kept"
+         (string= "eq:one"
+                  (eikonal.eikon:cross-reference-label (first xrefs)))))
+
+(let* ((page (fixture-page "bibliography"))
+       (citations (page-inline-objects page 'eikonal.ebib.page:citation-object))
+       (fields (eikonal.page:document-fields page)))
+  (check "\\cite becomes citation objects"
+         (= 2 (length citations)))
+  (check "citation keys are kept"
+         (equal '("lamport1994")
+                (eikonal.ebib.page:citation-keys (first citations))))
+  (check "\\nocite is not a visible citation"
+         (not (some (lambda (citation)
+                      (member "zeta2020" (eikonal.ebib.page:citation-keys citation)
+                              :test #'equal))
+                    citations)))
+  (check "bibliography resources become a page field"
+         (let ((entry (assoc "eikonal-bibliography" fields :test #'string=)))
+           (and entry (stringp (cdr entry))
+                (search "refs" (cdr entry))))))
+
+(let* ((page (fixture-page "formatting"))
+       (links (page-inline-objects page 'eikonal.hyperlink:hyperlink-object))
+       (images (page-inline-objects page 'eikonal.image:image-object))
+       (runs (page-inline-objects page 'eikonal.document:text-run)))
+  (check "\\href becomes a hyperlink object"
+         (= 1 (length links)))
+  (check "\\includegraphics becomes an image object"
+         (= 1 (length images)))
+  (check "style commands become text-run attributes"
+         (and (some (lambda (run)
+                      (getf (eikonal.document:node-attributes run) :bold))
+                    runs)
+              (some (lambda (run)
+                      (getf (eikonal.document:node-attributes run) :italic))
+                    runs)
+              (some (lambda (run)
+                      (getf (eikonal.document:node-attributes run) :code))
+                    runs)))
+  (check "unknown command keeps its argument content"
+         (some (lambda (element)
+                 (search "arg" (prin1-to-string element)))
+               (eikonal.page:document-elements page))))
+
+(let* ((page (fixture-page "nested"))
+       (items (page-block-elements page :list-item)))
+  (check "itemize becomes list-item blocks"
+         (= 1 (length items)))
+  (check "nested list is a child of its outer item"
+         (member :list-item (nested-block-kinds (first items)))))
+
+(let* ((source "\\documentclass{article}
+\\begin{document}
+\\begin{verbatim}
+alpha (x)
+\\end{verbatim}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (codes (page-block-elements page :code)))
+  (check "verbatim becomes a code block"
+         (= 1 (length codes)))
+  (check "verbatim content is kept"
+         (search "alpha"
+                 (eikonal.document:node-plain-text
+                  (eikonal.page:document-node-from-page-element
+                   (first codes))))))
+
+(let* ((source "\\documentclass{article}
+\\usepackage{graphicx}
+\\begin{document}
+\\begin{figure}
+\\includegraphics[width=0.5\\textwidth]{fig.png}
+\\caption{A figure}\\label{fig:x}
+\\end{figure}
+\\begin{table}
+\\caption{Data}\\label{tab:x}
+\\begin{tabular}{lcr}
+a & b & c \\\\
+1 & 2 & 3 \\\\
+\\end{tabular}
+\\end{table}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (figures (page-inline-objects page 'eikonal.eikon:figure-object))
+       (tables (page-block-elements page :table)))
+  (check "figure with includegraphics becomes a figure object"
+         (= 1 (length figures)))
+  (check "figure caption and label are kept"
+         (and (search "figure" (eikonal.eikon:figure-caption (first figures)))
+              (string= "fig:x" (eikonal.eikon:figure-label (first figures)))))
+  (check "tabular becomes a table block"
+         (= 1 (length tables)))
+  (check "table label and rows are kept"
+         (and (string= "tab:x" (heading-attribute (first tables) :label))
+              (member :table-cell (nested-block-kinds (first tables))))))
+
+(let* ((source "\\documentclass{article}
+\\usepackage{graphicx}
+\\begin{document}
+\\begin{figure}
+\\includegraphics{a.png}
+\\includegraphics{b.png}
+\\caption{Two panels}\\label{fig:two}
+\\end{figure}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (figures (page-inline-objects page 'eikonal.eikon:figure-object)))
+  (check "all includegraphics in one figure are kept"
+         (= 2 (length figures)))
+  (check "outer caption/label attach to the first image"
+         (and (search "Two panels"
+                      (eikonal.eikon:figure-caption (first figures)))
+              (string= "fig:two"
+                       (eikonal.eikon:figure-label (first figures))))))
+
+(let* ((source "\\documentclass{article}
+\\usepackage{graphicx}
+\\usepackage{subcaption}
+\\begin{document}
+\\begin{figure}
+\\begin{subfigure}{0.49\\linewidth}
+\\includegraphics{a.png}
+\\caption{Sub A}\\label{fig:a}
+\\end{subfigure}
+\\begin{subfigure}{0.49\\linewidth}
+\\includegraphics{b.png}
+\\caption{Sub B}\\label{fig:b}
+\\end{subfigure}
+\\caption{Both panels}\\label{fig:both}
+\\end{figure}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (figures (page-inline-objects page 'eikonal.eikon:figure-object))
+       (paragraphs (page-block-elements page :paragraph)))
+  (check "all subfigure images become figure objects"
+         (= 2 (length figures)))
+  (check "subfigure captions and labels are kept"
+         (and (search "Sub A" (eikonal.eikon:figure-caption (first figures)))
+              (string= "fig:a" (eikonal.eikon:figure-label (first figures)))
+              (search "Sub B" (eikonal.eikon:figure-caption (second figures)))
+              (string= "fig:b" (eikonal.eikon:figure-label (second figures)))))
+  (let ((outer (find "fig:both" paragraphs
+                     :key (lambda (block)
+                            (getf (getf (rest block) :attributes) :label))
+                     :test #'equal)))
+    (check "outer subfigure caption/label is preserved as a paragraph"
+           (and outer
+                (search "Both panels" (prin1-to-string outer))))))
+
+(let* ((source "\\documentclass{article}
+\\usepackage{graphicx}
+\\usepackage{subfig}
+\\begin{document}
+\\begin{figure}
+\\subfloat[Sub A]{\\includegraphics{a.png}\\label{fig:a}}
+\\subfloat[Sub B]{\\includegraphics{b.png}\\label{fig:b}}
+\\caption{Both panels}\\label{fig:both}
+\\end{figure}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (figures (page-inline-objects page 'eikonal.eikon:figure-object)))
+  (check "all subfloat images are kept"
+         (= 2 (length figures)))
+  (check "subfloat captions are kept"
+         (and (search "Sub A" (eikonal.eikon:figure-caption (first figures)))
+              (search "Sub B" (eikonal.eikon:figure-caption (second figures))))))
+
+(let* ((source "\\documentclass{article}
+\\usepackage{amsmath}
+\\newcommand{\\R}{\\mathbb{R}}
+\\newcommand{\\sq}[1]{#1^{2}}
+\\begin{document}
+Inline $x \\in \\R$ and $\\sq{y}$.
+\\[\\frac{a}{b}\\]
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (formulas (page-inline-objects page 'eikonal.math:formula)))
+  (check "user math macros are expanded before math import"
+         (= 3 (length formulas))))
+
+(let* ((source "\\documentclass{article}
+\\usepackage{physics}
+\\begin{document}
+$\\ket{\\psi}$ and $\\qty(\\frac{a}{b})$.
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (formulas (page-inline-objects page 'eikonal.math:formula)))
+  (check "physics calls convert to formula objects"
+         (= 2 (length formulas))))
 
 (let ((directory (merge-pathnames "tmp/" *tests-directory*)))
   (ensure-directories-exist (merge-pathnames "dummy" directory))
-  (dolist (name '("simple" "physics" "verbatim"))
-    (let* ((source (fixture-source name))
-           (page (tex-source->eik-page source :page-kind :blocks))
-           (path (merge-pathnames (format nil "~a.eikon" name) directory)))
-      (write-eik-file page path)
-      (check (format nil "~a: .eikon file exists" name) (probe-file path))
-      (let ((text (uiop:read-file-string path :external-format :utf-8)))
-        ;; PF1: the page starts with (preamble …), not the retired `;;;` header.
-        (check (format nil "~a: .eikon preamble declares eikonal.latex" name)
-               (and (eql 0 (search "(preamble" text))
-                    (search ":requires (\"eikonal.latex\")" text)))
-        (check (format nil "~a: .eikon form uses the real constructor" name)
-               (search "eikonal.latex:tex-block" text))
-        (check (format nil "~a: .eikon page has no retired ;;; header" name)
-               (not (search ";;; eikonal-requires" text))))
-      (let ((read (read-eik-file (namestring path))))
-        (check (format nil "~a: .eikon load (string path) -> export is byte-exact" name)
-               (string= (normalize-newlines source)
-                        (eik-page->tex-source read))))
-      (ignore-errors (delete-file path))))
-  (let* ((source (fixture-source "sections"))
-         (eik-path (merge-pathnames "sections-file.eikon" directory))
-         (tex-path (merge-pathnames "sections-file.tex" directory)))
-    (tex-file->eik-file (fixture-path "sections") eik-path)
-    (eik-file->tex-file eik-path tex-path)
-    (check "latex-import-file / latex-export-file are headless"
-           (and (string= (namestring eik-path)
-                         (namestring (latex-import-file (fixture-path "sections")
-                                                       eik-path)))
-                (string= (namestring tex-path)
-                         (namestring (latex-export-file eik-path tex-path)))))
-    (check "tex-file->eik-file / eik-file->tex-file round-trip"
-           (string= (normalize-newlines source)
-                    (uiop:read-file-string tex-path
-                                           :external-format :utf-8)))
-    (ignore-errors (delete-file eik-path))
-    (ignore-errors (delete-file tex-path)))
-  ;; A missing .bib must fail after writing the .tex, without a partial .bbl.
-  (let* ((source "\\documentclass{article}
-\\bibliography{refs}
+  (let* ((eikon-path (merge-pathnames "sections-semantic.eikon" directory))
+         (tex-path (merge-pathnames "sections-semantic.tex" directory))
+         (page (fixture-page "sections" :eikon-path eikon-path)))
+    (write-eikon-file page eikon-path)
+    (check "semantic .eikon file exists" (probe-file eikon-path))
+    (let ((text (uiop:read-file-string eikon-path :external-format :utf-8)))
+      (check "semantic .eikon contains no raw tex-block"
+             (and (null (search "(tex " text))
+                  (null (search "(eikonal.latex:tex " text))))
+      (check "semantic .eikon preamble is a normal page preamble"
+             (and (eql 0 (search "(preamble" text))
+                  (search ":version 1" text))))
+      (let ((read (read-eikon-file eikon-path)))
+        (check "read-eikon-file returns a tree document with headings"
+               (some (lambda (element)
+                       (and (consp element)
+                            (eq (first element) :block)
+                             (eq (getf (rest element) :kind) :heading)))
+                     (eikonal.page:document-page-elements read))))
+    (eikon-file->tex-file eikon-path tex-path)
+    (check "semantic export writes a .tex file"
+           (let ((text (uiop:read-file-string tex-path :external-format :utf-8)))
+             (and (search "\\subsection{Introduction}" text)
+                  (search "\\subsubsection{Starred}" text))))
+    (dolist (path (list eikon-path tex-path))
+      (ignore-errors (delete-file path)))))
+
+(let* ((source "\\documentclass{revtex4-2}
 \\begin{document}
-\\cite{knuth1984}
+\\title{Body Title}
+\\author{A. Author}
+\\affiliation{Somewhere}
+\\affiliation{Elsewhere}
+\\maketitle
+Text.
 \\end{document}
 ")
-         (eik-path (merge-pathnames "cite.eikon" directory))
-         (tex-path (merge-pathnames "cite.tex" directory))
-         (bbl-path (make-pathname :type "bbl" :defaults tex-path)))
-    (write-eik-file (tex-source->eik-page source) eik-path)
-    (check "missing .bib signals a bibliography error"
-           (handler-case
-               (progn (latex-export-file eik-path tex-path) nil)
-             (latex-bibliography-error (condition)
-               (search "refs" (prin1-to-string
-                               (latex-bibliography-error-resources condition))))))
-    (check "missing .bib still writes the .tex"
-           (probe-file tex-path))
-    (check "missing .bib leaves no .bbl"
-           (not (probe-file bbl-path)))
-    (dolist (path (list eik-path tex-path bbl-path))
-      (ignore-errors (delete-file path))))
+       (page (tex-source->eikon-page source))
+       (fields (eikonal.page:document-fields page))
+       (elements (eikonal.page:document-elements page))
+       (xrefs (page-inline-objects page 'eikonal.eikon:cross-reference))
+       (affiliations (page-block-elements page :paragraph)))
+  (check "body \\title becomes the page title"
+         (equal "Body Title"
+                (cdr (assoc "title" fields :test #'string=))))
+  (check "body \\author is kept in the document"
+         (some (lambda (element)
+                 (and (stringp element) (search "A. Author" element)))
+               elements))
+  (check "author affiliations become superscript xrefs"
+         (and (= 2 (length xrefs))
+              (string= "1" (eikonal.eikon:cross-reference-label
+                            (first xrefs)))
+              (eikonal.eikon::cross-reference-superscript (first xrefs))
+              (string= "," (eikonal.eikon::cross-reference-suffix
+                            (first xrefs)))
+              (string= "2" (eikonal.eikon:cross-reference-label
+                            (second xrefs)))
+              (null (eikonal.eikon::cross-reference-suffix (second xrefs)))))
+  (check "affiliations become labeled paragraph blocks"
+         (and (= 2 (length affiliations))
+              (every (lambda (block label text)
+                       (and (string= label
+                                     (heading-attribute block :label))
+                            (search text (prin1-to-string block))))
+                     affiliations
+                     '("1" "2")
+                     '("Somewhere" "Elsewhere")))))
 
-  ;; End-to-end: .tex + .bib -> .eikon -> .tex + .bbl.
-  (let* ((source (fixture-source "bibliography"))
-         (eik-path (merge-pathnames "bibliography.eikon" directory))
-         (tex-path (merge-pathnames "bibliography.tex" directory))
-         (bbl-path (make-pathname :type "bbl" :defaults tex-path))
-         (bib-path (merge-pathnames "refs.bib" directory)))
-    (uiop:copy-file (merge-pathnames "fixtures/refs.bib" *tests-directory*)
-                     bib-path)
-    (tex-file->eik-file (fixture-path "bibliography") eik-path)
-    (multiple-value-bind (out-tex out-bbl)
-        (latex-export-file eik-path tex-path)
-      (check "bibliography export returns the .tex path"
-             (string= (namestring tex-path) (namestring out-tex)))
-      (check "bibliography export returns and writes the .bbl path"
-             (and out-bbl (probe-file out-bbl)))
-      (check "bibliography export keeps the .tex byte-exact"
-             (string= (normalize-newlines source)
-                      (uiop:read-file-string tex-path
-                                             :external-format :utf-8)))
-      (let ((bbl (uiop:read-file-string bbl-path :external-format :utf-8)))
-        (check ".bbl is a numeric thebibliography"
-               (and (search "\\begin{thebibliography}" bbl)
-                    (search "\\bibitem{knuth1984}" bbl)
-                    (search "\\bibitem{lamport1994}" bbl)
-                    (search "\\bibitem{zeta2020}" bbl)))
-        (check ".bbl uses plain author order"
-               (< (search "knuth1984" bbl) (search "lamport1994" bbl)))))
-    (dolist (path (list eik-path tex-path bbl-path bib-path))
-      (ignore-errors (delete-file path))))
-
-  ;; NL1.6: .ebib library -> .bbl (resource without a type prefers .ebib).
-  (let* ((eik-path (merge-pathnames "bibliography-ebib.eikon" directory))
-         (tex-path (merge-pathnames "bibliography-ebib.tex" directory))
-         (bbl-path (make-pathname :type "bbl" :defaults tex-path))
-         (ebib-path (merge-pathnames "refs.ebib" directory)))
-    (let ((library (ebib.native:make-library :name "refs")))
-      (dolist (spec '(("knuth1984" "Knuth, Donald E." "1984" "Literate Programming")
-                      ("lamport1994" "Lamport, Leslie" "1994" "LaTeX")
-                      ("zeta2020" "Zeta, Zoe" "2020" "A Last Paper")))
-        (ebib.native:add-entry
-         library :key (first spec) :type "article"
-         :fields (list (cons "author" (second spec))
-                       (cons "year" (third spec))
-                       (cons "title" (fourth spec)))))
-      (ebib.native:save-library library :path ebib-path))
-    (check "resource resolution prefers .ebib"
-           (string= "ebib"
-                    (pathname-type (eikonal.latex::bibliography-resource-path "refs" directory))))
-    (tex-file->eik-file (fixture-path "bibliography") eik-path)
-    (multiple-value-bind (out-tex out-bbl)
-        (latex-export-file eik-path tex-path)
-      (declare (ignore out-tex))
-      (check "native .ebib produces a .bbl"
-             (and out-bbl (probe-file out-bbl)))
-      (let ((bbl (and (probe-file bbl-path)
-                      (uiop:read-file-string bbl-path :external-format :utf-8))))
-        (check ".ebib .bbl has all three bibitems"
-               (and bbl
-                    (search "\\bibitem{knuth1984}" bbl)
-                    (search "\\bibitem{lamport1994}" bbl)
-                    (search "\\bibitem{zeta2020}" bbl)))
-        (check ".ebib .bbl keeps plain author order"
-               (and bbl (< (search "knuth1984" bbl)
-                           (search "lamport1994" bbl))))))
-    (dolist (path (list eik-path tex-path bbl-path ebib-path))
-      (ignore-errors (delete-file path))))
-
-  (let* ((source (fixture-source "simple"))
-         (page (tex-source->eik-page source :page-kind :document))
-         (path (merge-pathnames "document.eikon" directory)))
-    (write-eik-file page path)
-    (let ((read (read-eik-file path)))
-      (check "latex-document object survives .eikon load"
-             (string= (normalize-newlines source)
-                      (eik-page->tex-source read))))
-    (ignore-errors (delete-file path))))
+(check "math mode switches are normalized to \\mathrm"
+       (string= "{\\mathrm{hyb}}"
+                (tex-math-normalize "{\\rm hyb}")))
+(check "nested math wrappers get braces"
+       (string= "\\hat{\\mathcal{J}}"
+                (tex-math-normalize "\\hat\\mathcal{J}")))
+(check "double-bar math delimiter becomes \\Vert"
+       (string= "\\Vertx\\Vert"
+                (tex-math-normalize "\\|x\\|")))
+(check "physics differential is expanded"
+       (string= "\\mathrm{d}x"
+                (tex-math-normalize "\\dd x")))
+(check "physics bra-ket is expanded"
+       (string= "\\left| \\psi \\right\\rangle"
+                (tex-math-normalize "\\ket{\\psi}")))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 9. Writer, titles and citations
@@ -877,13 +1036,96 @@ Tail.
            (and (member "latex-mode" (getf provides :modes) :test #'equal)
                 (member "tex" (getf provides :file-types) :test #'equal)))))
 
-(let* ((document (fixture-document "simple"))
-       (block (first (tex-document-body document)))
-       (form (make-load-form block)))
-  (check "tex-block make-load-form names the constructor"
-         (eq (first form) 'eikonal.latex:tex-block))
-  (check "tex-block make-load-form does not embed diagnostics"
-         (null (search "DIAGNOSTIC" (prin1-to-string form)))))
+(check "TEX-BLOCK is not a page operator"
+       (null (eikonal.page:page-operator-p 'eikonal.latex:tex-block)))
+
+(let ((macros (tex-parse-macros "\\newcommand{\\foo}[1]{\\textbf{#1}}")))
+  (check "parse-tex-macros finds a command"
+         (and (= 1 (length macros))
+              (string= "foo" (tex-macro-name (first macros)))))
+  (check "expand-tex-macros substitutes an argument"
+         (string= "\\textbf{hi}"
+                  (tex-expand-macros "\\foo{hi}" macros))))
+
+;;; ---------------------------------------------------------------------------
+;;; Caption flattening, page style inference and author thanks markers
+;;; ---------------------------------------------------------------------------
+
+(let* ((directory (merge-pathnames "tmp/" *tests-directory*))
+       (eikon-path (merge-pathnames "caption-refs.eikon" directory))
+       (source "\\documentclass{article}
+\\usepackage{graphicx}
+\\begin{document}
+\\section{Intro}\\label{sec:intro}
+\\begin{equation}\\label{eq:one}x=1\\end{equation}
+\\begin{figure}
+\\includegraphics[width=0.5\\textwidth]{fig.png}
+\\caption{See Eq.~\\eqref{eq:one}, Sec.~\\ref{sec:intro}, and $x^2+\\Gamma$.}\\label{fig:x}
+\\end{figure}
+\\end{document}
+")
+       (page (tex-source->eikon-page
+              source
+              :base-directory (merge-pathnames "fixtures/" *tests-directory*)
+              :eikon-path eikon-path))
+       (figure (first (page-inline-objects page 'eikonal.eikon:figure-object)))
+       (caption (eikonal.eikon:figure-caption figure)))
+  (check "caption math is flattened to readable text"
+         (and (search "Γ" caption)
+              (search "x^2" caption)
+              (not (search "$" caption))))
+  (check "caption equation and section references get numbers"
+         (and (search "Eq. (1)" caption)
+              (search "Sec. 1" caption)
+              (not (search "eq:one" caption)))))
+
+(let* ((directory (merge-pathnames "tmp/" *tests-directory*))
+       (eikon-path (merge-pathnames "caption-cites.eikon" directory))
+       (source "\\documentclass[aps,prb]{revtex4-2}
+\\usepackage{graphicx}
+\\begin{document}
+\\section{S}\\label{sec:s}
+Body \\cite{lamport1994} and \\cite{knuth1984}.
+\\begin{figure}
+\\includegraphics{fig.png}
+\\caption{Refs \\cite{knuth1984} and \\cite{lamport1994}.}
+\\end{figure}
+\\bibliography{refs}
+\\end{document}
+")
+       (page (tex-source->eikon-page
+              source
+              :base-directory (merge-pathnames "fixtures/" *tests-directory*)
+              :eikon-path eikon-path))
+       (fields (eikonal.page:document-fields page))
+       (figure (first (page-inline-objects page 'eikonal.eikon:figure-object)))
+       (caption (eikonal.eikon:figure-caption figure)))
+  (check "APS class selects the numeric citation style"
+         (equal "numeric"
+                (cdr (assoc "style" fields :test #'string=))))
+  (check "caption citations reuse body citation numbers"
+         (and (search "[2]" caption)
+              (search "[1]" caption)
+              (not (search "knuth1984" caption)))))
+
+(let* ((source "\\documentclass{revtex4-2}
+\\begin{document}
+\\author{A. Author}\\thanks{Equal contribution.}
+\\author{B. Author}
+\\affiliation{Somewhere}
+\\maketitle
+Text.
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (runs (page-inline-objects page 'eikonal.document:text-run)))
+  (check "author thanks gets a superscript star"
+         (some (lambda (run)
+                 (and (string= "∗" (eikonal.document:node-text run))
+                      (eq :super
+                          (getf (eikonal.document:node-attributes run)
+                                :script))))
+               runs)))
 
 ;;; ---------------------------------------------------------------------------
 

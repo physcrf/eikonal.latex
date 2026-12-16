@@ -2,8 +2,8 @@
  :version "1.0.0"
  :api-version 13
  :kind :runtime
- :description "LaTeX import/export for eikonal，含 physics.sty 与 ebib .bbl"
- :summary "LaTeX ↔ .eikon：无损往返、physics.sty、.bbl 生成"
+ :description "LaTeX → eikonal 语义导入，导出复用 core 结构导出"
+ :summary "LaTeX → .eikon：标题/公式/引用/图表的语义导入"
  :systems ("eikonal.latex")
  :entry-system "eikonal.latex"
  :requires (("ebib" ">=0.1"))
