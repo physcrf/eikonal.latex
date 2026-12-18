@@ -11,6 +11,8 @@ LaTeX → `.eikon` 的语义导入包：把文档结构转成 eikonal 节点（�
 - 标题 `\part`…`\subparagraph` → `(block :heading …)`，层级按文档类映射（book 的
   chapter 为 1 级）；`\label` 挂到相邻标题/公式/图/表；`\title`/`\author`/
   `\affiliation`/`\date` → 页面字段与正文，`abstract` → 文本。
+- `\appendix` → 紧随其后的第一个标题带 `:appendix t`，编号从 A、A.1 起；导出时在
+  该标题前写回 `\appendix`（全文档只写一次）。
 - 数学 → `eikonal.math` 公式对象（行内/行间数学与 `equation`/`align`/`gather`/
   `multline` 等环境）；支持 preamble 的 `\newcommand`/`\def`/`\DeclareMathOperator`
   展开和 physics.sty 常用调用。

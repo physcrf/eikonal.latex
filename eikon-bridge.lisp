@@ -407,10 +407,17 @@ style (author-year).  Only a style already registered in eikonal is used."
             (setf index next)))))
     (values (subseq text index) (nreverse labels))))
 
+(defvar *tex-appendix-pending* nil
+  "Set by a paragraph's \\appendix and consumed by the next heading.
+
+Bound by TEX-PROJECT-BLOCK-CHUNKS so one import cannot leak its switch into the
+next import.")
+
 (defun %tex-preprocess-paragraph (text)
   "Drop front-matter/bibliography commands from a paragraph.
-Return (values TEXT BIBLIOGRAPHY-P)."
+Return (values TEXT BIBLIOGRAPHY-P APPENDIX-P)."
   (let ((bibliography-p nil)
+        (appendix-p nil)
         (out (make-string-output-stream))
         (index 0)
         (length (length text)))
@@ -426,6 +433,8 @@ Return (values TEXT BIBLIOGRAPHY-P)."
                                        "listoffigures" "listoftables"
                                        "appendix")
                                 :test #'string=)
+                        (when (string= name "appendix")
+                          (setf appendix-p t))
                         (setf index (%tex-skip-arguments-after text after 0 0)))
                        ((member name '("title" "author" "affiliation" "date")
                                 :test #'string=)
@@ -447,7 +456,7 @@ Return (values TEXT BIBLIOGRAPHY-P)."
                         (write-string name out)
                         (setf index after))))
                    (progn (write-char character out) (incf index)))))
-    (values (get-output-stream-string out) bibliography-p)))
+    (values (get-output-stream-string out) bibliography-p appendix-p)))
 
 (defun %tex-heading-level (latex-level class)
   (let* ((class (string-downcase (or class "article")))
@@ -464,7 +473,8 @@ Return (values TEXT BIBLIOGRAPHY-P)."
 
 (defun tex-project-block-chunks (blocks)
   "Project BLOCKS to page-element chunks; labels may attach to earlier blocks."
-  (let ((chunks '()))
+  (let ((chunks '())
+        (*tex-appendix-pending* nil))
     (dolist (block blocks)
       (multiple-value-bind (elements labels) (tex-project-block block)
         (dolist (label labels)
@@ -529,16 +539,22 @@ Return (values TEXT BIBLIOGRAPHY-P)."
              (level (%tex-heading-level
                      (or (tex-block-level block) 2)
                      (getf *tex-import-context* :class)))
+             (appendix-p *tex-appendix-pending*)
              (attributes (append (list :level level)
                                  (when (first labels)
-                                   (list :label (first labels))))))
+                                   (list :label (first labels)))
+                                 (when appendix-p
+                                   (list :appendix t)))))
+        (setf *tex-appendix-pending* nil)
         (eikonal.page:block :heading elements :attributes attributes)))))
 
 (defun tex-project-paragraph (block)
   (let* ((raw (tex-block-raw block))
          (clean (tex-strip-comments raw)))
-    (multiple-value-bind (text bibliography-p)
+    (multiple-value-bind (text bibliography-p appendix-p)
         (%tex-preprocess-paragraph clean)
+      (when appendix-p
+        (setf *tex-appendix-pending* t))
       (multiple-value-bind (text labels) (%tex-split-leading-labels text)
         (let ((elements (tex-inline-elements text)))
           (when bibliography-p

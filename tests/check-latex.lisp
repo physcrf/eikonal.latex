@@ -485,6 +485,14 @@ Tail.
 (defun heading-attribute (heading key)
   (getf (getf (rest heading) :attributes) key))
 
+(defun count-substring (needle haystack)
+  (loop with start = 0
+        for position = (search needle haystack :start2 start)
+        while position
+        do (setf start (+ position (length needle)))
+        count 1 into count
+        finally (return count)))
+
 (let* ((page (fixture-page "sections"))
        (headings (page-block-elements page :heading)))
   (check "sections become heading blocks"
@@ -751,6 +759,61 @@ $\\ket{\\psi}$ and $\\qty(\\frac{a}{b})$.
            (let ((text (uiop:read-file-string tex-path :external-format :utf-8)))
              (and (search "\\subsection{Introduction}" text)
                   (search "\\subsubsection{Starred}" text))))
+    (dolist (path (list eikon-path tex-path))
+      (ignore-errors (delete-file path)))))
+
+(let* ((source "\\documentclass{article}
+\\begin{document}
+\\section{Main}\\label{sec:main}
+See Appendix~\\ref{app:extra}.
+\\appendix
+\\section{Extra}\\label{app:extra}
+\\subsection{Detail}
+\\section{More}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (headings (page-block-elements page :heading)))
+  (check "\\appendix marks the next heading"
+         (and (= 4 (length headings))
+              (null (heading-attribute (first headings) :appendix))
+              (eq t (heading-attribute (second headings) :appendix))
+              (null (heading-attribute (third headings) :appendix))
+              (null (heading-attribute (fourth headings) :appendix))))
+  (check "only the first heading after \\appendix is marked"
+         (= 1 (count-if (lambda (heading)
+                          (heading-attribute heading :appendix))
+                        headings))))
+
+(let ((directory (merge-pathnames "tmp/" *tests-directory*)))
+  (ensure-directories-exist (merge-pathnames "dummy" directory))
+  (let* ((source "\\documentclass{article}
+\\begin{document}
+\\section{Main}
+See Appendix~\\ref{app:extra}.
+\\appendix
+\\section{Extra}\\label{app:extra}
+\\subsection{Detail}
+\\section{More}
+\\end{document}
+")
+         (eikon-path (merge-pathnames "appendix-semantic.eikon" directory))
+         (tex-path (merge-pathnames "appendix-semantic.tex" directory))
+         (page (tex-source->eikon-page source :eikon-path eikon-path)))
+    (write-eikon-file page eikon-path)
+    (check "appendix marker survives the .eikon round trip"
+           (let ((text (uiop:read-file-string eikon-path
+                                              :external-format :utf-8)))
+             (search ":appendix t" text)))
+    (eikon-file->tex-file eikon-path tex-path)
+    (let ((text (uiop:read-file-string tex-path :external-format :utf-8)))
+      (check "export writes \\appendix once, before the first appendix section"
+             (let ((appendix (search "\\appendix" text))
+                   (first-section (search "\\section{Main}" text))
+                   (second-section (search "\\section{Extra}" text)))
+               (and appendix first-section second-section
+                    (< first-section appendix second-section)
+                    (= 1 (count-substring "\\appendix" text))))))
     (dolist (path (list eikon-path tex-path))
       (ignore-errors (delete-file path)))))
 
