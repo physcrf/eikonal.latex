@@ -256,9 +256,11 @@ NIL drops the wrapper (equation/subequations).")
   "Commands dropped from math (layout only, no content).")
 
 (defparameter *math-size-commands*
-  '("big" "Big" "bigg" "Bigg" "bigl" "bigr" "Bigl" "Bigr"
-    "biggl" "biggr" "Biggl" "Biggr" "bigm" "Bigm" "biggm" "Biggm")
-  "Size commands are dropped; the delimiter that follows stays.")
+  '("bigm" "Bigm" "biggm" "Biggm")
+  "Size commands the core math parser cannot represent.
+The supported sizes stay in the math source: dropping \\Big turns
+\\exp\\Big[...] into \\exp[...], and the physics-style auto-sizing then
+reads the bracket as an argument (a row break inside it fails).")
 
 (defparameter *math-drop-argument-commands*
   '("hspace" "vspace" "phantom" "hphantom" "vphantom" "mspace" "color")
@@ -521,6 +523,13 @@ NIL drops the wrapper (equation/subequations).")
                                 ((member name '("|" "lVert" "rVert" "lvert" "rvert")
                                          :test #'string=)
                                  (write-command "Vert")
+                                 ;; \\| is a control symbol: in TeX \\|G is
+                                 ;; two tokens.  As the control word \\Vert it
+                                 ;; would swallow the G, so separate them.
+                                 (when (and (< after (length text))
+                                            (or (alpha-char-p (char text after))
+                                                (char= (char text after) #\*)))
+                                   (write-char #\Space out))
                                  (setf index after))
                                 (t
                                  (write-command name)

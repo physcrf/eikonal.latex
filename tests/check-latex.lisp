@@ -524,6 +524,31 @@ Tail.
 
 (let* ((source "\\documentclass{article}
 \\begin{document}
+Relative error $\\|G-G_{\\mathrm{ref}}\\|/\\|G_{\\mathrm{ref}}\\|$.
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (formulas (page-inline-objects page 'eikonal.math:formula)))
+  (check "a control-symbol rewrite before a letter imports as math"
+         (= 1 (length formulas))))
+
+(let* ((source "\\documentclass{article}
+\\begin{document}
+\\begin{equation}
+\\begin{gathered}
+f=\\exp\\Big[\\sum_k a_k\\\\ +b\\Big],
+\\end{gathered}
+\\end{equation}
+\\end{document}
+")
+       (page (tex-source->eikon-page source))
+       (formulas (page-inline-objects page 'eikonal.math:formula)))
+  (check "a gathered row break inside \\exp\\Big[...] imports as display math"
+         (and (= 1 (length formulas))
+              (eq :display (eikonal.math:formula-style (first formulas))))))
+
+(let* ((source "\\documentclass{article}
+\\begin{document}
 \\section{Intro}\\label{sec:intro}
 See \\ref{eq:one}.\\begin{equation}\\label{eq:one}x=1\\end{equation}
 \\end{document}
@@ -866,7 +891,7 @@ Text.
        (string= "\\hat{\\mathcal{J}}"
                 (tex-math-normalize "\\hat\\mathcal{J}")))
 (check "double-bar math delimiter becomes \\Vert"
-       (string= "\\Vertx\\Vert"
+       (string= "\\Vert x\\Vert"
                 (tex-math-normalize "\\|x\\|")))
 (check "physics differential is expanded"
        (string= "\\mathrm{d}x"
