@@ -1,41 +1,155 @@
 # eikonal.latex
 
-LaTeX → `.eikon` 的语义导入包：把文档结构转成 eikonal 节点（标题、段落、公式、引用、
-文献、图、表、列表、verbatim），不保留 TeX 源码。导出方向复用 core 的
-`eikonal.export/latex` 结构导出，不再自己拼接源码。
+Semantic LaTeX import and structured LaTeX export for
+[eikonal](https://github.com/physcrf/eikonal).
 
-## 能力
+The package scans and parses TeX as data and projects document structure into
+eikonal nodes: headings, paragraphs, formulas, cross-references, citations,
+bibliographies, figures, tables, lists and verbatim blocks. It never executes
+TeX or follows `\input`/`\include`. The reverse direction is delegated to the
+core structured LaTeX exporter in `eikonal.export/latex`.
 
-`.tex` → `.eikon`：
+`eikonal.latex` is an installable eikonal package (`latex`, version 1.0.0,
+eikonal API 13). It requires the `ebib` package from
+[eikonal.knowledge](https://github.com/physcrf/eikonal.knowledge).
 
-- 标题 `\part`…`\subparagraph` → `(block :heading …)`，层级按文档类映射（book 的
-  chapter 为 1 级）；`\label` 挂到相邻标题/公式/图/表；`\title`/`\author`/
-  `\affiliation`/`\date` → 页面字段与正文，`abstract` → 文本。
-- `\appendix` → 紧随其后的第一个标题带 `:appendix t`，编号从 A、A.1 起；导出时在
-  该标题前写回 `\appendix`（全文档只写一次）。
-- 数学 → `eikonal.math` 公式对象（行内/行间数学与 `equation`/`align`/`gather`/
-  `multline` 等环境）；支持 preamble 的 `\newcommand`/`\def`/`\DeclareMathOperator`
-  展开和 physics.sty 常用调用。
-- `\ref`/`\eqref`/`\cref` → `xref`；`\cite` 系列 → citation；`\bibliography`/
-  `\addbibresource` → 页面字段与 bibliography 块。
-- `figure` + `\includegraphics` → figure 对象（多图拆成多个 figure，保留子图
-  caption/label）；`tabular` → table block；`itemize`/`enumerate`/`description` →
-  list-item 块；`verbatim`/`lstlisting` → code 块。
-- 文本格式（`\textbf`/`\emph`/`\texttt`、上/下标）→ text-run 属性。
+English | [简体中文](README.zh-CN.md)
 
-`.eikon` → `.tex` 委托 core 的 `eikonal.export/latex`（结构化投影）；文献直接写进
-`.tex`，不需要单独 `.bbl`。**没有源码保真承诺**：未知命令
-保留可见参数并记诊断，无法解析的数学退回可见文本，不认识的 TeX 环境按代码块保留；
-诊断随 `tex-document->eikon-page`/`tex-file->eikon-file` 作为第二返回值返回。不实现
-TeX 引擎、宏语义或 PDF 预览。
+> **Status:** 1.0.0 — active, breaking development. The public eikonal tree does
+> not promise API, file-format or behavior compatibility between versions.
 
-## 包契约
+## What it does
 
-系统/入口 `eikonal.latex`；模式 `latex-mode`；文件类型 `tex`、`ltx`、`latex`。
-主要 API：`tex-file->eikon-file`、`eikon-file->tex-file`、`parse-tex-source`、
-`tex-document->eikon-page`、`tex-source->eikon-page`。
+**`.tex` → `.eikon`**
 
-## 文件与测试
+- Headings `\part` through `\subparagraph` become heading blocks; the hierarchy
+  follows the document class (for example a book's `\chapter` is level 1).
+  `\label` is attached to the adjacent heading, formula, figure or table;
+  `\title`/`\author`/`\affiliation`/`\date` become page fields and body text;
+  `abstract` becomes text.
+- `\appendix` marks the next heading with `:appendix t`, with numbering from A,
+  A.1, etc. Export writes `\appendix` once before that heading.
+- Mathematics becomes `eikonal.math` formula objects, including inline and
+  display math and environments such as `equation`, `align`, `gather` and
+  `multline`. Preamble `\newcommand`/`\def`/`\DeclareMathOperator` definitions
+  and common physics.sty calls are expanded.
+- `\ref`/`\eqref`/`\cref` become `xref` objects; `\cite` forms become citation
+  objects; `\bibliography`/`\addbibresource` become page fields and bibliography
+  blocks.
+- `figure` + `\includegraphics` becomes figure objects (multiple images are
+  split into figures while preserving subfigure captions and labels);
+  `tabular` becomes a table block; `itemize`/`enumerate`/`description` become
+  list-item blocks; `verbatim`/`lstlisting` become code blocks.
+- Inline formatting (`\textbf`, `\emph`, `\texttt`, super/subscripts) becomes
+  text-run attributes.
 
-依赖 core eikonal（document/eikon/math/image）与同级 `../eikonal.ebib`；在仓库根运行
-`make test`。
+**`.eikon` → `.tex`**
+
+- Uses the core structured exporter. Citations and the bibliography are written
+  directly into the `.tex`; no separate `.bbl` is needed.
+
+Import is semantic, not source-faithful. Unknown commands keep their visible
+arguments and produce diagnostics; unparseable math falls back to visible text;
+unknown TeX environments are kept as code blocks. `tex-document->eikon-page`
+and `tex-file->eikon-file` return diagnostics as a second value.
+
+## Commands and mode
+
+`latex-mode` is the major mode for `.tex`, `.ltx` and `.latex` files. The current
+version deliberately has no syntax highlighting or folding; it provides
+import/export/preview commands and a physics.sty report.
+
+| Command | Default key in `latex-mode` | Effect |
+| :--- | :--- | :--- |
+| `latex-import` | `C-c C-i` | Import a `.tex` file into a `.eikon` page |
+| `latex-export` | `C-c C-e` | Export a `.eikon` page to `.tex` |
+| `latex-preview` | `C-c C-p` | Open the current `.tex` buffer as a read-only semantic preview |
+| `latex-import-buffer` | | Alias for `latex-preview` in the current version |
+| `latex-physics-report` | `C-c C-f` | Report which physics.sty commands the current buffer uses |
+
+The preview is an eikonal document view of the parsed source; it is not a TeX
+engine or a PDF preview.
+
+The main Lisp entry points are:
+
+```lisp
+(multiple-value-bind (eikon-path diagnostics)
+    (eikonal.latex:tex-file->eikon-file "paper.tex")
+  (list eikon-path diagnostics))
+
+(eikonal.latex:eikon-file->tex-file "paper.eikon")
+```
+
+Also exported: `parse-tex-source`, `tex-document->eikon-page`,
+`tex-source->eikon-page`, the TeX AST/reader/writer APIs, and the physics.sty
+helpers. See [`eikonal.latex.asd`](eikonal.latex.asd) and the package exports
+for the full surface.
+
+## Requirements and installation
+
+The package needs the core `eikonal` checkout, `eikonal.clim` (the ASDF system
+depends on it), and `eikonal.knowledge` for `eikonal.ebib` and
+`eikonal.ebib.page`. Clone the public checkouts side by side:
+
+```sh
+mkdir -p ~/quicklisp/local-projects
+cd ~/quicklisp/local-projects
+git clone https://github.com/physcrf/eikonal.git
+git clone https://github.com/physcrf/eikonal.clim.git
+git clone https://github.com/physcrf/eikonal.knowledge.git
+git clone https://github.com/physcrf/eikonal.latex.git
+git clone https://github.com/physcrf/eikonal.harness.git # default editor workflow
+cd eikonal
+EIKONAL_PACKAGE_AUTO_LOAD=all ./run.sh
+```
+
+`ebib` is distributed inside `eikonal.knowledge/eikonal.ebib`; Quicklisp's
+recursive `local-projects` scan (or your ASDF source registry) must see its
+systems. The package is discovered through `eikonal-package.sexp`; install or
+select `latex` through the package manager (`M-x list-packages`), or use
+`EIKONAL_PACKAGE_AUTO_LOAD=all` in a trusted local workspace.
+
+## Scope and limitations
+
+- No TeX engine: no macro execution in the TeX sense, no `\input`/`\include`,
+  no shell escape, and no PDF rendering. Only a limited set of preamble macro
+  definitions and physics.sty calls are expanded for import.
+- No source-fidelity promise. Export is a structured projection; unsupported
+  TeX constructs may produce a different but semantically equivalent document.
+- `latex-preview` previews the parsed eikonal document, not a TeX-rendered page.
+- The mode has no syntax highlighting or folding yet.
+- Bibliography handling is direct: citations and the bibliography are written
+  into the `.tex`, without a separate `.bbl` step.
+
+## Development and tests
+
+Run the headless checks from the repository root:
+
+```sh
+make test
+```
+
+The suite needs sibling `eikonal` and `eikonal.knowledge` checkouts and covers
+tokenization, parsing, writing, `.eikon` round-trips, physics.sty argument
+handling, and inline script/style handling. The tests do not open a window.
+
+## Related
+
+- [physcrf/eikonal](https://github.com/physcrf/eikonal) — editor core, document
+  model, math, image support and the structured LaTeX exporter.
+- [physcrf/eikonal.knowledge](https://github.com/physcrf/eikonal.knowledge) —
+  `eikonal.ebib` and the knowledge-base packages.
+- [physcrf/eikonal.clim](https://github.com/physcrf/eikonal.clim) — CLIM/SDL3 GUI.
+- [physcrf/eikonal.harness](https://github.com/physcrf/eikonal.harness) — default
+  chat/agent runtime for the editor.
+- [physcrf/eikonal.pdf](https://github.com/physcrf/eikonal.pdf) — PDF viewing and
+  native PDF export.
+
+## License and support
+
+The package is licensed under the BSD 2-Clause License; see
+[`LICENSE`](LICENSE). The ASDF system declares `:license "BSD"`.
+
+Issues and pull requests are welcome, but this is a personal project: responses
+and merges are not guaranteed. The project is under breaking development;
+compatibility with earlier versions is not promised.
